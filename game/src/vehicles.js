@@ -203,37 +203,64 @@ export class Vehicle {
   }
 }
 
+function buildCarBody(T, mat) {
+  // Side silhouette (fraction of length x, fraction of body height y). Front is
+  // at x=1; we extrude across the width and rotate so front faces -Z.
+  const L = T.body.l, H = T.body.h * 1.55, W = T.body.w * 0.96;
+  const pts = [
+    [0.00, 0.10], [0.00, 0.46], [0.10, 0.54], [0.30, 0.60],
+    [0.36, 0.92], [0.52, 1.00], [0.66, 0.97], [0.78, 0.54],
+    [0.90, 0.48], [1.00, 0.42], [1.00, 0.10]
+  ];
+  const s = new THREE.Shape();
+  const px = (f) => (f - 0.5) * L, py = (f) => f * H;
+  s.moveTo(px(pts[0][0]), py(pts[0][1]));
+  for (let i = 1; i < pts.length; i++) s.lineTo(px(pts[i][0]), py(pts[i][1]));
+  s.lineTo(px(pts[0][0]), py(pts[0][1]));
+  const geo = new THREE.ExtrudeGeometry(s, { depth: W, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.07, bevelSegments: 2, steps: 1 });
+  geo.translate(0, 0, -W / 2);  // centre on width
+  geo.rotateY(Math.PI / 2);     // length -> Z (front to -Z), width -> X
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.position.y = -T.body.h * 0.5;
+  return mesh;
+}
+
 function buildVehicleMesh(T) {
   const g = new THREE.Group();
   const isHauler = T.name.includes('Hauler');
-  const bodyMat = new THREE.MeshStandardMaterial({ color: T.color, roughness: 0.32, metalness: 0.6 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x0c1016, roughness: 0.12, metalness: 0.4 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0x15181f, roughness: 0.6 });
+  const bodyMat = new THREE.MeshStandardMaterial({ color: T.color, roughness: 0.22, metalness: 0.85, envMapIntensity: 1.1 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x0c1016, roughness: 0.06, metalness: 0.5, envMapIntensity: 1.3 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x15181f, roughness: 0.5, metalness: 0.3 });
 
   const chassis = new THREE.Mesh(new THREE.BoxGeometry(T.body.w, T.body.h, T.body.l), bodyMat);
-  chassis.castShadow = true; chassis.position.y = 0.05; g.add(chassis);
-  // lower body skirt for a planted look
-  const skirt = new THREE.Mesh(new THREE.BoxGeometry(T.body.w * 1.04, T.body.h * 0.5, T.body.l * 0.96), trimMat);
-  skirt.position.y = -T.body.h * 0.28; g.add(skirt);
-  // cabin / greenhouse
-  const cabH = T.body.h * (isHauler ? 1.2 : 0.95);
-  const cabL = T.body.l * (isHauler ? 0.42 : 0.46);
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(T.body.w * 0.86, cabH, cabL), glassMat);
-  cab.position.set(0, T.body.h * 0.62 + 0.05, isHauler ? -T.body.l * 0.18 : 0.06);
-  cab.castShadow = true; g.add(cab);
-  // a roof cap over the greenhouse (body colour)
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(T.body.w * 0.8, T.body.h * 0.18, cabL * 0.8), bodyMat);
-  roof.position.set(0, T.body.h * 0.62 + cabH * 0.5 + 0.05, cab.position.z); g.add(roof);
-  // cargo box for the hauler (rear)
+  chassis.castShadow = true; chassis.position.y = 0.05;
   if (isHauler) {
+    g.add(chassis);
+    // lower body skirt
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(T.body.w * 1.04, T.body.h * 0.5, T.body.l * 0.96), trimMat);
+    skirt.position.y = -T.body.h * 0.28; g.add(skirt);
+    // tall cab
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(T.body.w * 0.86, T.body.h * 1.2, T.body.l * 0.42), glassMat);
+    cab.position.set(0, T.body.h * 0.62 + 0.05, -T.body.l * 0.18); cab.castShadow = true; g.add(cab);
+    // cargo box
     const cargo = new THREE.Mesh(new THREE.BoxGeometry(T.body.w * 1.02, T.body.h * 1.4, T.body.l * 0.5), trimMat);
-    cargo.position.set(0, T.body.h * 0.6, T.body.l * 0.22);
-    cargo.castShadow = true; g.add(cargo);
+    cargo.position.set(0, T.body.h * 0.6, T.body.l * 0.22); cargo.castShadow = true; g.add(cargo);
   } else {
-    // sporty rear spoiler (dart)
+    // sculpted sports-car body: extruded side silhouette (sloped hood, raked
+    // windshield, curved roof) rather than stacked boxes.
+    const body = buildCarBody(T, bodyMat);
+    g.add(body);
+    // glass canopy over the cabin
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(T.body.w * 0.78, T.body.h * 0.6, T.body.l * 0.34), glassMat);
+    canopy.position.set(0, T.body.h * 0.82, -T.body.l * 0.02); canopy.castShadow = true; g.add(canopy);
+    // rear spoiler
     const bar = new THREE.Mesh(new THREE.BoxGeometry(T.body.w * 0.92, 0.07, 0.3), trimMat);
-    bar.position.set(0, T.body.h * 0.78, T.body.l * 0.44); bar.castShadow = true; g.add(bar);
-    for (const sx of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.2, 0.1), trimMat); st.position.set(sx * T.body.w * 0.34, T.body.h * 0.64, T.body.l * 0.44); g.add(st); }
+    bar.position.set(0, T.body.h * 0.72, T.body.l * 0.46); bar.castShadow = true; g.add(bar);
+    for (const sx of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, 0.1), trimMat); st.position.set(sx * T.body.w * 0.34, T.body.h * 0.58, T.body.l * 0.46); g.add(st); }
+    // side mirrors
+    for (const sx of [-1, 1]) { const mr = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.16), bodyMat); mr.position.set(sx * T.body.w * 0.52, T.body.h * 0.7, -T.body.l * 0.14); g.add(mr); }
   }
   // headlights (front, local -Z) + tail lights (rear, +Z)
   const hlMat = new THREE.MeshBasicMaterial({ color: 0xfff2c0 });
