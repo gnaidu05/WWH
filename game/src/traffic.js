@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PHYS } from './config.js';
 import { group } from './physics.js';
+import { makeTrafficCar } from './vehicles.js';
 
 // AI traffic: kinematic cars that follow the road graph in right-hand lanes,
 // yield at occupied intersections, and brake for cars/obstacles ahead.
@@ -43,7 +44,7 @@ export class TrafficSystem {
       body
     );
     const color = CAR_COLORS[(this.rnd() * CAR_COLORS.length) | 0];
-    const mesh = buildTrafficMesh(color);
+    const mesh = makeTrafficCar(() => this.rnd()) || buildTrafficMesh(color);
     this.scene.add(mesh);
     return {
       body, mesh, from, to,

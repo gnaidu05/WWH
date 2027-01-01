@@ -10,7 +10,45 @@ export async function loadVehicleModels() {
   const A = import.meta.env.BASE_URL;
   const one = (key, file) => new Promise((res) => loader.load(A + 'models/' + file,
     (g) => { _models[key] = g.scene; res(); }, undefined, () => res()));
-  await Promise.all([one('dart', 'dart.glb'), one('hauler', 'hauler.glb')]);
+  await Promise.all(['dart', 'hauler', 'police', 'sedan', 'suv', 'van', 'taxi', 'truck']
+    .map((k) => one(k, k + '.glb')));
+}
+
+// Fit an NPC car model to a target length, wheels on the ground, front +Z.
+function fitNPC(model, targetLen, groundLocalY) {
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(model);
+  const size = new THREE.Vector3(); box.getSize(size);
+  const c = new THREE.Vector3(); box.getCenter(c);
+  const s = targetLen / (size.z || 1);
+  model.scale.setScalar(s);
+  model.position.set(-c.x * s, groundLocalY - box.min.y * s, -c.z * s);
+  model.traverse((o) => { if (o.isMesh) { o.castShadow = true; if (o.material) o.material.envMapIntensity = 1.0; } });
+  return model;
+}
+
+const _npcPool = ['sedan', 'suv', 'van', 'taxi'];
+// Real CC0 traffic car (random pick). rnd() -> [0,1). Null if models not loaded.
+export function makeTrafficCar(rnd) {
+  const src = _models[_npcPool[(rnd() * _npcPool.length) | 0]];
+  if (!src) return null;
+  const g = new THREE.Group();
+  g.add(fitNPC(src.clone(true), 4.0, -0.5));
+  return g;
+}
+// Real CC0 police car with roof light-bar (userData.lights for the blinker).
+export function makePoliceCar() {
+  const src = _models.police;
+  if (!src) return null;
+  const g = new THREE.Group();
+  g.add(fitNPC(src.clone(true), 4.2, -0.5));
+  const redM = new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true });
+  const blueM = new THREE.MeshBasicMaterial({ color: 0x3b7bff, transparent: true });
+  const r = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 0.26), redM);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 0.26), blueM);
+  r.position.set(-0.26, 0.85, 0); b.position.set(0.26, 0.85, 0);
+  g.add(r); g.add(b); g.userData.lights = [r, b];
+  return g;
 }
 
 // Scale/centre/orient a model clone so it fits the physics chassis (front -> -Z).

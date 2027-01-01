@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PHYS } from './config.js';
 import { group } from './physics.js';
+import { makePoliceCar } from './vehicles.js';
 
 // Wanted/heat: offenses raise stars (0-5). Police units spawn to match the star
 // level and pursue the player. Stars decay after sustained evasion (no police
@@ -152,7 +153,7 @@ export class WantedSystem {
         .setCollisionGroups(group(PHYS.npcGroup, PHYS.playerGroup | PHYS.vehicleGroup | PHYS.npcGroup)),
       body
     );
-    const mesh = buildPoliceMesh();
+    const mesh = makePoliceCar() || buildPoliceMesh();
     this.scene.add(mesh);
     this.police.push({ body, mesh, pos: new THREE.Vector3(sx, 0.5, sz), heading: 0, speed: 0, blink: 0 });
   }
