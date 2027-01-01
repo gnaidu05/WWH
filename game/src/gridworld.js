@@ -16,10 +16,10 @@ export async function buildGridWorld(scene, RAPIER, world) {
   const coords = []; for (let i = 0; i <= G; i++) coords.push(i * SP - (G * SP) / 2);
   const rng = mulberry(20260101);
 
-  // ---- sky / fog / light (warm 1950s Empire-Bay mood) ----
-  scene.fog = new THREE.Fog(0xcdb89a, 150, 470);
-  scene.add(new THREE.HemisphereLight(0xf2e3c8, 0x5a5040, 0.55));
-  const sun = new THREE.DirectionalLight(0xffcf92, 1.3);
+  // ---- sky / fog / light (rainy noir mood) ----
+  scene.fog = new THREE.Fog(0x3a414c, 70, 300);
+  scene.add(new THREE.HemisphereLight(0x8a96ab, 0x2a2e36, 0.4));
+  const sun = new THREE.DirectionalLight(0xaebccf, 0.7);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   const S = 150; Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 460 });
   sun.shadow.bias = -0.0005; scene.add(sun); scene.add(sun.target);
@@ -52,8 +52,8 @@ export async function buildGridWorld(scene, RAPIER, world) {
   for (const z of coords) seg(coords[0], z, coords[G], z);   // horizontal roads
   for (const x of coords) seg(x, coords[0], x, coords[G]);   // vertical roads
   const asphalt = loadPBR('asphalt', 0, false);
-  addTriMesh(scene, walkPos, new THREE.MeshStandardMaterial({ color: 0xb6bcc4, roughness: 0.96, side: THREE.DoubleSide }), true);
-  addTriMesh(scene, roadPos, new THREE.MeshStandardMaterial({ color: 0x33353a, map: asphalt.map, normalMap: asphalt.normalMap, roughnessMap: asphalt.roughnessMap, roughness: 1, metalness: 0, envMapIntensity: 0.15, side: THREE.DoubleSide }), true, 0.14);
+  addTriMesh(scene, walkPos, new THREE.MeshStandardMaterial({ color: 0x6b7077, roughness: 0.6, metalness: 0.1, envMapIntensity: 0.5, side: THREE.DoubleSide }), true);
+  addTriMesh(scene, roadPos, new THREE.MeshStandardMaterial({ color: 0x23262b, map: asphalt.map, normalMap: asphalt.normalMap, roughnessMap: asphalt.roughnessMap, roughness: 0.42, metalness: 0.2, envMapIntensity: 0.9, side: THREE.DoubleSide }), true, 0.14);
   addTriMesh(scene, edgePos, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), false);
   addTriMesh(scene, markPos, new THREE.MeshBasicMaterial({ color: 0xf5c93e, side: THREE.DoubleSide }), false);
 
@@ -127,8 +127,9 @@ export async function buildGridWorld(scene, RAPIER, world) {
 
   await placeFurniture(scene, coords, G, HW, SW, rng);
 
-  // ---- spawn at the centre intersection ----
-  const spawn = { x: 0, z: 6 };
+  // ---- spawn on an actual road intersection (not inside a block) ----
+  const sn = nodes[graph.nearest(0, 0)];
+  const spawn = { x: sn.x, z: sn.z + 6 };
   return { graph, buildingBoxes, isClear, spawn, half, sidewalkY: 0, roads, buildings: [], areas: [], pois: [], labels: [], meta: { half, name: 'Grid City' }, sunFollow };
 }
 

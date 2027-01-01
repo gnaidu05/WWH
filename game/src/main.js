@@ -8,6 +8,7 @@ import { loadCharacterModel, setCharacterFocus } from './character.js';
 import { Vehicle, loadVehicleModels } from './vehicles.js';
 import { ChaseCamera } from './camera.js';
 import { TouchControls } from './touch.js';
+import { Rain } from './rain.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -36,7 +37,7 @@ async function boot() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.72;
+  renderer.toneMappingExposure = 0.5;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 500);
@@ -51,7 +52,7 @@ async function boot() {
     scene.environment = pmrem.fromEquirectangular(hdr).texture;
     scene.background = hdr;
     scene.backgroundBlurriness = 0.0;
-    scene.environmentIntensity = 0.65;
+    scene.environmentIntensity = 0.4;
   });
 
   // post-processing: subtle bloom + tone mapping
@@ -77,6 +78,7 @@ async function boot() {
   const input = new Input(canvas);
   const touchControls = new TouchControls(input);
   const chase = new ChaseCamera(camera, worldData.buildingBoxes);
+  const rain = new Rain(scene);
 
   // ---- entities ----
   const player = new Player(RAPIER, world, scene, worldData.spawn);
@@ -252,6 +254,7 @@ async function boot() {
     const focus = state.mode === 'drive' ? state.vehicle.position : player.position;
     worldData.sunFollow(focus.x, focus.z);
     setCharacterFocus(focus);
+    rain.update(dt, camera);
     player.render(state.time);
     for (const v of vehicles) v.render();
     traffic.render();
