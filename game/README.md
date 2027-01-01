@@ -112,3 +112,4 @@ These CC0 (public-domain) assets are bundled under `public/`:
 
 CC0 requires no attribution; credited here as good practice.
 - Vehicle models (Car Kit) — Kenney (kenney.nl), CC0.
+- Rigged pedestrian/player character (CesiumMan) — Cesium / Khronos glTF Sample Assets, CC-BY 4.0.

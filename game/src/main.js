@@ -3,6 +3,7 @@ import { initPhysics } from './physics.js';
 import { Input } from './input.js';
 import { buildOSMWorld } from './osmworld.js';
 import { Player } from './player.js';
+import { loadCharacterModel, setCharacterFocus } from './character.js';
 import { Vehicle, loadVehicleModels } from './vehicles.js';
 import { ChaseCamera } from './camera.js';
 import { TouchControls } from './touch.js';
@@ -71,6 +72,7 @@ async function boot() {
   const worldData = buildOSMWorld(scene, RAPIER, world);
   setMsg('Loading vehicles…');
   await loadVehicleModels();
+  await loadCharacterModel();
   const input = new Input(canvas);
   const touchControls = new TouchControls(input);
   const chase = new ChaseCamera(camera, worldData.buildingBoxes);
@@ -248,6 +250,7 @@ async function boot() {
     // --- render sync ---
     const focus = state.mode === 'drive' ? state.vehicle.position : player.position;
     worldData.sunFollow(focus.x, focus.z);
+    setCharacterFocus(focus);
     player.render(state.time);
     for (const v of vehicles) v.render();
     traffic.render();

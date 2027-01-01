@@ -1,9 +1,45 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-// Shared stylized-but-anatomical humanoid used by the player and pedestrians.
-// Feet rest at y=0. Two-segment arms and legs (elbows/knees), neck, hair, hands
-// and feet, driven by a natural phased walk cycle. Geometries are cached and
-// shared across every character; only materials (colours) vary per person.
+// Shared humanoid used by the player and pedestrians. When a rigged CC-BY GLB
+// character (with a walk cycle) is loaded it is used and skeletally animated;
+// otherwise we fall back to the stylized procedural figure below.
+
+let _charSrc = null, _charClip = null, _faceFix = 0;
+export async function loadCharacterModel() {
+  return new Promise((res) => {
+    new GLTFLoader().load(import.meta.env.BASE_URL + 'models/person.glb',
+      (g) => { _charSrc = g.scene; _charClip = (g.animations && g.animations[0]) || null; res(); },
+      undefined, () => res());
+  });
+}
+// Let the integration flip the model's facing if it doesn't front along +Z.
+export function setCharacterFacing(rad) { _faceFix = rad; }
+// Animation LOD focus (player/camera position); far characters animate less often.
+let _focus = null;
+export function setCharacterFocus(v) { _focus = v; }
+
+function buildRiggedCharacter() {
+  const obj = skeletonClone(_charSrc);
+  const wrap = new THREE.Group();
+  const inner = new THREE.Group();
+  inner.add(obj);
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = new THREE.Vector3(); box.getSize(size);
+  const s = 1.8 / (size.y || 1.8);          // scale to ~1.8 m tall
+  obj.scale.setScalar(s);
+  obj.position.set(-((box.min.x + box.max.x) / 2) * s, -box.min.y * s, -((box.min.z + box.max.z) / 2) * s);
+  inner.rotation.y = _faceFix;              // face +Z (travel direction)
+  obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; if (o.material) o.material.envMapIntensity = 0.8; } });
+  wrap.add(inner);
+  const mixer = new THREE.AnimationMixer(obj);
+  let action = null;
+  if (_charClip) { action = mixer.clipAction(_charClip); action.play(); action.timeScale = 0; }
+  wrap.userData = { glb: true, mixer, action };
+  return wrap;
+}
 
 const CAP = (r, l, cs = 5, rs = 8) => new THREE.CapsuleGeometry(r, l, cs, rs);
 const G = {
@@ -43,6 +79,7 @@ function limb(upperGeo, upperLen, lowerGeo, lowerLen, matUpper, matLower, foot, 
 }
 
 export function buildCharacter(opts = {}) {
+  if (_charSrc) return buildRiggedCharacter();
   const skin = new THREE.MeshStandardMaterial({ color: opts.skin ?? 0xd9a066, roughness: 0.72 });
   const shirt = new THREE.MeshStandardMaterial({ color: opts.shirt ?? 0x3a6f8f, roughness: 0.62 });
   const pants = new THREE.MeshStandardMaterial({ color: opts.pants ?? 0x2a2f3a, roughness: 0.8 });
@@ -82,6 +119,23 @@ export function buildCharacter(opts = {}) {
 // Advance a character's walk cycle. dt drives the phase; moving/running set gait.
 export function animateCharacter(g, dt, speed) {
   const u = g.userData; if (!u) return;
+  if (u.glb) {
+    if (u.mixer) {
+      // LOD: nearby characters animate every frame; distant ones at a low rate;
+      // very far ones not at all (they're tiny/off-screen).
+      let d2 = 0;
+      if (_focus) { const dx = g.position.x - _focus.x, dz = g.position.z - _focus.z; d2 = dx * dx + dz * dz; }
+      if (d2 < 484) { u.mixer.update(dt); }              // < 22 m: full rate
+      else if (d2 < 8100) { u._acc = (u._acc || 0) + dt; if (u._acc > 0.3) { u.mixer.update(u._acc); u._acc = 0; } } // < 90 m: ~3 fps
+      // else: frozen
+    }
+    if (u.action) {
+      const moving = speed > 0.15;
+      // walk clip is ~1.4 m/s; scale playback to the character's speed, clamp for run
+      u.action.timeScale = moving ? Math.max(0.7, Math.min(2.4, speed / 1.4)) : 0;
+    }
+    return;
+  }
   const moving = speed > 0.15;
   const rate = speed > 5 ? 13 : 9;
   u.phase += (moving ? rate : 0) * dt;
