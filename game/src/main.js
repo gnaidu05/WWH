@@ -79,6 +79,7 @@ async function boot() {
     health: 100,
     cash: 0,
     paused: false,
+    mapOpen: false,
     time: 0,
   };
 
@@ -167,13 +168,14 @@ async function boot() {
     const _cpu0 = performance.now();
     input.beginFrame();
 
-    // pause toggle
+    // map toggle (M); Esc closes the map first, otherwise pauses
+    if (input.justPressed('KeyM')) { state.mapOpen = !state.mapOpen; hud.setMapOpen(state.mapOpen); }
     if (input.justPressed('KeyP') || input.justPressed('Escape')) {
-      state.paused = !state.paused;
-      hud.setPaused(state.paused);
+      if (state.mapOpen && input.justPressed('Escape')) { state.mapOpen = false; hud.setMapOpen(false); }
+      else { state.paused = !state.paused; hud.setPaused(state.paused); }
     }
 
-    if (!state.paused) {
+    if (!state.paused && !state.mapOpen) {
       // --- input-driven control ---
       handleInteract();
       const camYaw = updateControlAndCamera(dt);
@@ -236,6 +238,7 @@ async function boot() {
     const _cpu = performance.now() - _cpu0;
     window.__cpuMs = (window.__cpuMs || _cpu) * 0.9 + _cpu * 0.1;
     renderer.render(scene, camera);
+    if (state.mapOpen) hud.drawFullMap(ctx);
     input.endFrame();
 
     // autosave every ~20s

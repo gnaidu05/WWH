@@ -29,6 +29,11 @@ export class HUD {
       <div id="attrib">Punawale, Pune · Map data © OpenStreetMap contributors (ODbL)</div>
       <div class="pausewrap hidden" id="pausewrap"><div class="pausecard">
         <h2>PAUSED</h2><p>Press P or Esc to resume · progress autosaves</p></div></div>
+      <div id="fullmap-wrap" class="hidden">
+        <canvas id="fullmap"></canvas>
+        <div id="fullmap-bar"><b>PUNAWALE, PUNE</b><span id="fullmap-street"></span>
+          <span class="fm-hint">scroll to zoom · M or Esc to close</span></div>
+      </div>
     `;
     this.mm = document.getElementById('minimap');
     this.ctx2d = this.mm.getContext('2d');
@@ -50,6 +55,17 @@ export class HUD {
     this.navDist = this.navEl.querySelector('.nav-dist');
     this.streetEl = document.getElementById('street');
     this._streetT = 0;
+    // full map overlay
+    this.fullWrap = document.getElementById('fullmap-wrap');
+    this.fullCanvas = document.getElementById('fullmap');
+    this.fullCtx = this.fullCanvas.getContext('2d');
+    this.fullStreet = document.getElementById('fullmap-street');
+    this.mapSpanM = 500; // metres shown across the full map
+    this.mapOpen = false;
+    this.fullCanvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      this.mapSpanM = Math.max(160, Math.min(2200, this.mapSpanM * (e.deltaY > 0 ? 1.15 : 0.87)));
+    }, { passive: false });
     this.mtimerVal = this.mtimer.querySelector('.mt-val');
     this._toastT = 0;
     this._lastLevel = -1;
@@ -106,8 +122,8 @@ export class HUD {
     if (st.mode !== this._lastMode) {
       this._lastMode = st.mode;
       this.controlsEl.innerHTML = st.mode === 'drive'
-        ? `<span class="ck">Driving</span> <b>W</b> accelerate · <b>S</b> brake / reverse · <b>A</b>/<b>D</b> steer · <b>Space</b> handbrake · <b>F</b> exit car`
-        : `<span class="ck">On foot</span> <b>W A S D</b> move · <b>Shift</b> run · <b>Space</b> jump · <b>F</b> get in vehicle · <b>Mouse</b> look`;
+        ? `<span class="ck">Driving</span> <b>W</b> accelerate · <b>S</b> brake / reverse · <b>A</b>/<b>D</b> steer · <b>Space</b> handbrake · <b>F</b> exit car · <b>M</b> map`
+        : `<span class="ck">On foot</span> <b>W A S D</b> move · <b>Shift</b> run · <b>Space</b> jump · <b>F</b> get in vehicle · <b>M</b> map`;
     }
 
     // prominent mission timer
@@ -146,6 +162,74 @@ export class HUD {
     if (this._toastT && performance.now() > this._toastT) { this.toastEl.classList.remove('show'); this._toastT = 0; }
 
     this.drawMinimap(ctx);
+  }
+
+  setMapOpen(on) {
+    this.mapOpen = on;
+    this.fullWrap.classList.toggle('hidden', !on);
+    if (on) { this.fullCanvas.width = window.innerWidth; this.fullCanvas.height = window.innerHeight; }
+  }
+
+  // Full-screen top-down map (roads, footprints, water, parks, landmarks, route).
+  drawFullMap(ctx) {
+    if (!this.mapOpen) return;
+    const cv = this.fullCanvas;
+    if (cv.width !== window.innerWidth || cv.height !== window.innerHeight) { cv.width = window.innerWidth; cv.height = window.innerHeight; }
+    const c = this.fullCtx, W = cv.width, H = cv.height, wd = ctx.worldData;
+    const pp = ctx.state.mode === 'drive' ? ctx.state.vehicle.position : ctx.player.position;
+    const scale = Math.min(W, H) / this.mapSpanM;
+    const tx = (x) => W / 2 + (x - pp.x) * scale, tz = (z) => H / 2 + (z - pp.z) * scale;
+    const poly = (pts, close) => { c.beginPath(); for (let i = 0; i < pts.length; i++) { const X = tx(pts[i][0]), Y = tz(pts[i][1]); i ? c.lineTo(X, Y) : c.moveTo(X, Y); } if (close) c.closePath(); };
+    const vis = (x, z, pad = 40) => { const X = tx(x), Y = tz(z); return X > -pad && X < W + pad && Y > -pad && Y < H + pad; };
+
+    c.fillStyle = '#e9eae3'; c.fillRect(0, 0, W, H);
+    // parks + water
+    for (const a of wd.areas) { poly(a.poly, true); c.fillStyle = a.k === 'water' ? '#a7d2ea' : '#cde2b4'; c.fill(); }
+    // roads: grey casing then white fill
+    c.lineJoin = c.lineCap = 'round';
+    for (let pass = 0; pass < 2; pass++) for (const r of wd.roads) {
+      if (r.p.length < 2) continue;
+      c.lineWidth = Math.max(1.5, r.w * scale) + (pass === 0 ? 3 : 0);
+      c.strokeStyle = pass === 0 ? '#bdbdb4' : '#ffffff';
+      poly(r.p, false); c.stroke();
+    }
+    // building footprints
+    c.fillStyle = '#d7d3c7'; c.strokeStyle = '#b3afa2'; c.lineWidth = 1;
+    for (const b of wd.buildings) { if (!vis(b.poly[0][0], b.poly[0][1], 80)) continue; poly(b.poly, true); c.fill(); if (scale > 0.25) c.stroke(); }
+    // major named streets
+    c.font = '600 13px -apple-system, "Segoe UI", Roboto, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const seen = new Set();
+    for (const r of wd.roads) {
+      if (!r.nm || r.w < 6 || seen.has(r.nm)) continue;
+      const mid = r.p[(r.p.length / 2) | 0]; if (!vis(mid[0], mid[1], 0)) continue;
+      seen.add(r.nm); const X = tx(mid[0]), Y = tz(mid[1]);
+      const w = c.measureText(r.nm).width;
+      c.fillStyle = 'rgba(255,255,255,0.82)'; c.fillRect(X - w / 2 - 4, Y - 9, w + 8, 18);
+      c.fillStyle = '#3a3a33'; c.fillText(r.nm, X, Y + 1);
+    }
+    // landmarks
+    c.textAlign = 'left';
+    for (const po of wd.pois) {
+      if (!vis(po.x, po.z, 10)) continue; const X = tx(po.x), Y = tz(po.z);
+      c.fillStyle = '#e0603a'; c.beginPath(); c.arc(X, Y, 4.5, 0, 6.2832); c.fill();
+      c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke();
+      c.fillStyle = '#2a2a24'; c.font = '600 12px sans-serif'; c.fillText(po.nm, X + 8, Y);
+    }
+    // route + destination
+    if (ctx.nav) {
+      if (ctx.nav.route && ctx.nav.route.length > 1) {
+        c.strokeStyle = '#189e84'; c.lineWidth = 4; c.beginPath();
+        ctx.nav.route.forEach((pt, i) => { const X = tx(pt.x), Y = tz(pt.z); i ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.stroke();
+      }
+      const dx = tx(ctx.nav.destPos.x), dy = tz(ctx.nav.destPos.z);
+      c.fillStyle = '#189e84'; c.beginPath(); c.arc(dx, dy, 7, 0, 6.2832); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
+    }
+    // player marker
+    const heading = ctx.state.mode === 'drive' ? ctx.state.vehicle.heading : ctx.player.heading;
+    c.save(); c.translate(W / 2, H / 2); c.rotate(-heading);
+    c.fillStyle = '#2f6bff'; c.beginPath(); c.moveTo(0, -12); c.lineTo(8, 9); c.lineTo(0, 4); c.lineTo(-8, 9); c.closePath(); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke(); c.restore();
+    this.fullStreet.textContent = this._streetName ? ' · ' + this._streetName : '';
   }
 
   // Nearest named road to (x,z), within ~22m; '' if none.

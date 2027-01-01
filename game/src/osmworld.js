@@ -242,7 +242,7 @@ export function buildOSMWorld(scene, RAPIER, world) {
   const sn = nodes[graph.nearest(0, 0)];
   const spawn = { x: sn.x, z: sn.z };
 
-  return { graph, buildingBoxes, isClear, spawn, half, sidewalkY: 0, roads: MAP.roads, pois: MAP.pois || [], labels, meta: MAP.meta, sunFollow };
+  return { graph, buildingBoxes, isClear, spawn, half, sidewalkY: 0, roads: MAP.roads, buildings: MAP.buildings, areas: MAP.areas || [], pois: MAP.pois || [], labels, meta: MAP.meta, sunFollow };
 }
 
 // ---------- helpers ----------
