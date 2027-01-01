@@ -10,6 +10,7 @@ export class TouchControls {
     const root = document.createElement('div');
     root.id = 'touch';
     root.innerHTML = `
+      <div id="tc-look"></div>
       <div class="tc-drive">
         <div id="wheel"><div id="wheel-img">
           <svg viewBox="0 0 100 100" width="100%" height="100%">
@@ -49,6 +50,7 @@ export class TouchControls {
     this._bindHoldPressButtons(root);
     this._bindWheel();
     this._bindStick();
+    this._bindLook(root.querySelector('#tc-look'));
     this.setMode('foot');
   }
 
@@ -134,6 +136,20 @@ export class TouchControls {
     };
     this.stick.addEventListener('pointerup', end);
     this.stick.addEventListener('pointercancel', end);
+  }
+
+  // drag on empty screen area to rotate the camera (touch devices only;
+  // desktop keeps mouse-look via pointer lock)
+  _bindLook(el) {
+    el.style.pointerEvents = this.input.isTouch ? 'auto' : 'none';
+    let id = null, lx = 0, ly = 0;
+    el.addEventListener('pointerdown', (e) => { id = e.pointerId; lx = e.clientX; ly = e.clientY; el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointermove', (e) => {
+      if (id !== e.pointerId) return;
+      this.input.addLook(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY;
+    });
+    const end = (e) => { if (id === e.pointerId) id = null; };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   }
 
   // keep controls in sync with drive/foot each frame

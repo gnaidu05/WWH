@@ -43,8 +43,8 @@ export function buildOSMWorld(scene, RAPIER, world) {
   // ---- roads (sidewalks + merged ribbon + dashed centre + solid edge lines) ----
   const roadPos = [], markPos = [], edgePos = [], walkPos = [];
   for (const r of MAP.roads) {
-    const pts = r.p, hwid = r.w / 2;
-    const SW = 2.0; // sidewalk width
+    const pts = r.p, hwid = Math.max(r.w * 1.7, 6.5) / 2; // widen so roads read as roads, not footpaths
+    const SW = 2.4; // sidewalk width
     for (let i = 0; i < pts.length - 1; i++) {
       const [x1, z1] = pts[i], [x2, z2] = pts[i + 1];
       let dx = x2 - x1, dz = z2 - z1; const len = Math.hypot(dx, dz) || 1; dx /= len; dz /= len;
@@ -175,7 +175,7 @@ export function buildOSMWorld(scene, RAPIER, world) {
   const trees = [];
   // along roads, on the far side of the sidewalk
   for (const r of MAP.roads) {
-    const off = r.w / 2 + 2.6;
+    const off = Math.max(r.w * 1.7, 6.5) / 2 + 3.4;
     for (let i = 0; i < r.p.length - 1; i++) {
       const [x1, z1] = r.p[i], [x2, z2] = r.p[i + 1];
       let dx = x2 - x1, dz = z2 - z1; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
@@ -198,6 +198,18 @@ export function buildOSMWorld(scene, RAPIER, world) {
     for (let t = 0; t < n; t++) {
       const x = minx + rng() * (maxx - minx), z = minz + rng() * (maxz - minz);
       if (inPoly(x, z, a.poly) && clearB(x, z, 1)) trees.push([x, z, 0.9 + rng() * 0.7]);
+    }
+  }
+  // scatter trees across the open land so it doesn't feel empty (avoid buildings + roads)
+  const roadSegs = [];
+  for (const r of MAP.roads) for (let i = 0; i < r.p.length - 1; i++) roadSegs.push([r.p[i][0], r.p[i][1], r.p[i + 1][0], r.p[i + 1][1], Math.max(r.w * 1.7, 6.5) / 2 + 2]);
+  const nearRoad = (x, z) => { for (const [ax, az, bx, bz, w] of roadSegs) { const dxs = bx - ax, dzs = bz - az, l2 = dxs * dxs + dzs * dzs || 1; let t = ((x - ax) * dxs + (z - az) * dzs) / l2; t = Math.max(0, Math.min(1, t)); const cx = ax + t * dxs, cz = az + t * dzs; if ((x - cx) ** 2 + (z - cz) ** 2 < w * w) return true; } return false; };
+  const step = 26;
+  for (let gx = -half + 10; gx < half; gx += step) {
+    for (let gz = -half + 10; gz < half; gz += step) {
+      if (rng() < 0.5) continue;
+      const x = gx + (rng() - 0.5) * step, z = gz + (rng() - 0.5) * step;
+      if (clearB(x, z, 2) && !nearRoad(x, z)) trees.push([x, z, 0.8 + rng() * 0.9]);
     }
   }
   addTrees(scene, trees);

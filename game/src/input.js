@@ -45,6 +45,9 @@ export class Input {
 
   requestLock() { this.dom.requestPointerLock?.(); }
 
+  // accumulate a look delta (from touch drag) into the mouse axes
+  addLook(dx, dy) { this.mouseDX += dx; this.mouseDY += dy; }
+
   // ---- virtual input from on-screen controls ----
   setVMove(x, y) { this.vmove.x = x; this.vmove.y = y; }
   vKeyDown(code) { if (!this.vkeys.has(code)) this._vpressQueue.push(code); this.vkeys.add(code); }
