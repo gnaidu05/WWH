@@ -89,6 +89,7 @@ export function buildOSMWorld(scene, RAPIER, world) {
 
   // ---- buildings: window-textured facades + roofs (merged) + convex-hull colliders ----
   const winTex = makeWindowTexture();
+  const winRough = makeWindowRough();
   const TINTS = [0xd9d2c6, 0xcf9e7e, 0xb9c2cc, 0xd8c9a2, 0xc2cacf, 0xcdb9a6]; // concrete/brick/grey/sandstone
   const ROOF = [0x4a4e54, 0x585048, 0x44484e, 0x5a4e46];
   const WIN_W = 3.6, WIN_H = 3.3; // metres per window cell (UV tiling)
@@ -147,7 +148,7 @@ export function buildOSMWorld(scene, RAPIER, world) {
   });
 
   const wallMesh = new THREE.Mesh(attrGeom(wall, true), new THREE.MeshStandardMaterial({
-    map: winTex, vertexColors: true, roughness: 0.78, metalness: 0.08, side: THREE.DoubleSide }));
+    map: winTex, roughnessMap: winRough, vertexColors: true, roughness: 1.0, metalness: 0.25, envMapIntensity: 0.9, side: THREE.DoubleSide }));
   wallMesh.castShadow = true; wallMesh.receiveShadow = true; wallMesh.frustumCulled = false;
   scene.add(wallMesh);
   const roofMesh = new THREE.Mesh(attrGeom(roof, false), new THREE.MeshStandardMaterial({
@@ -416,6 +417,18 @@ function makeAsphaltTexture() {
   for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(Math.random() * s, 0); x.lineTo(Math.random() * s, s); x.stroke(); }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  return t;
+}
+// Matching roughness map: glass panes smooth (reflect the sky), walls/frames rough.
+function makeWindowRough() {
+  const s = 64, c = document.createElement('canvas'); c.width = c.height = s;
+  const x = c.getContext('2d');
+  x.fillStyle = '#d8d8d8'; x.fillRect(0, 0, s, s);      // wall = rough
+  const m = 14, w = s - m * 2, hh = s - m * 2;
+  x.fillStyle = '#b8b8b8'; x.fillRect(m - 2, m - 2, w + 4, hh + 4); // frame = semi-rough
+  x.fillStyle = '#1c1c1c'; x.fillRect(m, m, w, hh);     // glass = smooth -> reflective
+  const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
   return t;
 }
