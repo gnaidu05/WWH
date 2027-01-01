@@ -205,32 +205,44 @@ export class Vehicle {
 
 function buildVehicleMesh(T) {
   const g = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color: T.color, roughness: 0.4, metalness: 0.5 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x11151d, roughness: 0.2, metalness: 0.3 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0x15181f, roughness: 0.7 });
+  const isHauler = T.name.includes('Hauler');
+  const bodyMat = new THREE.MeshStandardMaterial({ color: T.color, roughness: 0.32, metalness: 0.6 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x0c1016, roughness: 0.12, metalness: 0.4 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x15181f, roughness: 0.6 });
 
   const chassis = new THREE.Mesh(new THREE.BoxGeometry(T.body.w, T.body.h, T.body.l), bodyMat);
   chassis.castShadow = true; chassis.position.y = 0.05; g.add(chassis);
-  // cabin
-  const cabH = T.body.h * (T.name.includes('Hauler') ? 1.2 : 1.0);
-  const cabL = T.body.l * (T.name.includes('Hauler') ? 0.42 : 0.5);
-  // Front of the car is local -Z (matches the drive direction). Cabin sits toward
-  // the front; the hauler's cargo box sits toward the rear (+Z).
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(T.body.w * 0.9, cabH, cabL), glassMat);
-  cab.position.set(0, T.body.h * 0.6 + 0.05, T.name.includes('Hauler') ? -T.body.l * 0.18 : 0.1);
+  // lower body skirt for a planted look
+  const skirt = new THREE.Mesh(new THREE.BoxGeometry(T.body.w * 1.04, T.body.h * 0.5, T.body.l * 0.96), trimMat);
+  skirt.position.y = -T.body.h * 0.28; g.add(skirt);
+  // cabin / greenhouse
+  const cabH = T.body.h * (isHauler ? 1.2 : 0.95);
+  const cabL = T.body.l * (isHauler ? 0.42 : 0.46);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(T.body.w * 0.86, cabH, cabL), glassMat);
+  cab.position.set(0, T.body.h * 0.62 + 0.05, isHauler ? -T.body.l * 0.18 : 0.06);
   cab.castShadow = true; g.add(cab);
+  // a roof cap over the greenhouse (body colour)
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(T.body.w * 0.8, T.body.h * 0.18, cabL * 0.8), bodyMat);
+  roof.position.set(0, T.body.h * 0.62 + cabH * 0.5 + 0.05, cab.position.z); g.add(roof);
   // cargo box for the hauler (rear)
-  if (T.name.includes('Hauler')) {
+  if (isHauler) {
     const cargo = new THREE.Mesh(new THREE.BoxGeometry(T.body.w * 1.02, T.body.h * 1.4, T.body.l * 0.5), trimMat);
     cargo.position.set(0, T.body.h * 0.6, T.body.l * 0.22);
     cargo.castShadow = true; g.add(cargo);
+  } else {
+    // sporty rear spoiler (dart)
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(T.body.w * 0.92, 0.07, 0.3), trimMat);
+    bar.position.set(0, T.body.h * 0.78, T.body.l * 0.44); bar.castShadow = true; g.add(bar);
+    for (const sx of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.2, 0.1), trimMat); st.position.set(sx * T.body.w * 0.34, T.body.h * 0.64, T.body.l * 0.44); g.add(st); }
   }
-  // headlights (front, local -Z)
+  // headlights (front, local -Z) + tail lights (rear, +Z)
   const hlMat = new THREE.MeshBasicMaterial({ color: 0xfff2c0 });
+  const tlMat = new THREE.MeshBasicMaterial({ color: 0xff3b36 });
   for (const sx of [-1, 1]) {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.14, 0.06), hlMat);
-    hl.position.set(sx * T.body.w * 0.32, 0.05, -T.body.l / 2);
-    g.add(hl);
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, 0.06), hlMat);
+    hl.position.set(sx * T.body.w * 0.32, 0.06, -T.body.l / 2); g.add(hl);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.05), tlMat);
+    tl.position.set(sx * T.body.w * 0.32, 0.1, T.body.l / 2); g.add(tl);
   }
 
   // wheels — indices match physics: 0/1 front (-Z), 2/3 rear (+Z)

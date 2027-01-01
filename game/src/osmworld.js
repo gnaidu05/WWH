@@ -28,10 +28,12 @@ export function buildOSMWorld(scene, RAPIER, world) {
   };
   sunFollow(0, 0);
 
-  // ---- ground (earthy Pune ground tone) ----
+  // ---- ground (grass-textured) ----
+  const grassTex = makeGrassTexture();
+  grassTex.repeat.set((half * 2 + 60) / 8, (half * 2 + 60) / 8);
   const ground = new THREE.Mesh(
     new THREE.BoxGeometry(half * 2 + 60, 2, half * 2 + 60),
-    new THREE.MeshStandardMaterial({ color: 0x7c7a5e, roughness: 1 })
+    new THREE.MeshStandardMaterial({ color: 0x9fb074, map: grassTex, roughness: 1 })
   );
   ground.position.y = -1; ground.receiveShadow = true; scene.add(ground);
   const gBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -1, 0));
@@ -79,8 +81,9 @@ export function buildOSMWorld(scene, RAPIER, world) {
       }
     }
   }
+  const asphaltTex = makeAsphaltTexture();
   addTriMesh(scene, walkPos, new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.96 }), true);
-  addTriMesh(scene, roadPos, new THREE.MeshStandardMaterial({ color: 0x33363d, roughness: 0.93 }), true);
+  addTriMesh(scene, roadPos, new THREE.MeshStandardMaterial({ color: 0x6a6d74, map: asphaltTex, roughness: 0.95 }), true, 0.12);
   addTriMesh(scene, edgePos, new THREE.MeshBasicMaterial({ color: 0xeef0f2 }), false);
   addTriMesh(scene, markPos, new THREE.MeshBasicMaterial({ color: 0xf0c64e }), false);
 
@@ -176,11 +179,11 @@ export function buildOSMWorld(scene, RAPIER, world) {
     for (let i = 0; i < r.p.length - 1; i++) {
       const [x1, z1] = r.p[i], [x2, z2] = r.p[i + 1];
       let dx = x2 - x1, dz = z2 - z1; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
-      for (let d = 4; d < L - 2; d += 16) {
+      for (let d = 4; d < L - 2; d += 11) {
         for (const s of [1, -1]) {
-          if (rng() < 0.4) {
+          if (rng() < 0.6) {
             const tx = x1 + dx * d - dz * off * s, tz = z1 + dz * d + dx * off * s;
-            if (clearB(tx, tz, 1.5)) trees.push([tx, tz, 0.85 + rng() * 0.5]);
+            if (clearB(tx, tz, 1.5)) trees.push([tx, tz, 0.95 + rng() * 0.7]);
           }
         }
       }
@@ -295,10 +298,16 @@ function roundRect(x, px, py, w, h, r) { x.beginPath(); x.moveTo(px + r, py); x.
 function pushQuad(arr, ax, az, bx, bz, cx, cz, dx, dz, y) {
   arr.push(ax, y, az, bx, y, bz, cx, y, cz, ax, y, az, cx, y, cz, dx, y, dz);
 }
-function addTriMesh(scene, posArr, mat, receive) {
+function addTriMesh(scene, posArr, mat, receive, uvScale) {
   if (!posArr.length) return;
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(posArr), 3));
+  const pos = new Float32Array(posArr);
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  if (uvScale) {
+    const uv = new Float32Array(pos.length / 3 * 2);
+    for (let i = 0, j = 0; i < pos.length; i += 3, j += 2) { uv[j] = pos[i] * uvScale; uv[j + 1] = pos[i + 2] * uvScale; }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  }
   g.computeVertexNormals();
   const mesh = new THREE.Mesh(g, mat);
   if (receive) mesh.receiveShadow = true;
@@ -349,6 +358,39 @@ function makeSkyTexture() {
   x.fillStyle = g; x.fillRect(0, 0, 16, 256);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+// Tiling grass texture (green noise + blades).
+function makeGrassTexture() {
+  const s = 128, c = document.createElement('canvas'); c.width = c.height = s;
+  const x = c.getContext('2d');
+  x.fillStyle = '#7f934e'; x.fillRect(0, 0, s, s);
+  for (let i = 0; i < 2600; i++) {
+    const g = 70 + Math.random() * 90;
+    x.fillStyle = `rgba(${40 + Math.random() * 40},${g},${40 + Math.random() * 30},${0.25 + Math.random() * 0.4})`;
+    const px = Math.random() * s, py = Math.random() * s;
+    x.fillRect(px, py, 1, 1 + Math.random() * 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  return t;
+}
+// Tiling asphalt texture (grey noise + faint cracks/tyre streaks).
+function makeAsphaltTexture() {
+  const s = 128, c = document.createElement('canvas'); c.width = c.height = s;
+  const x = c.getContext('2d');
+  x.fillStyle = '#5e626a'; x.fillRect(0, 0, s, s);
+  for (let i = 0; i < 4000; i++) {
+    const v = 70 + Math.random() * 60;
+    x.fillStyle = `rgba(${v},${v},${v + 4},${0.22 + Math.random() * 0.3})`;
+    x.fillRect(Math.random() * s, Math.random() * s, 1, 1);
+  }
+  x.strokeStyle = 'rgba(30,30,34,0.25)'; x.lineWidth = 1;
+  for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(Math.random() * s, 0); x.lineTo(Math.random() * s, s); x.stroke(); }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
   return t;
 }
 // Procedural facade texture: a tiling window cell (wall margin + glass pane + frame).

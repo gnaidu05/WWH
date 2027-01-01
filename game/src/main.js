@@ -5,6 +5,11 @@ import { buildOSMWorld } from './osmworld.js';
 import { Player } from './player.js';
 import { Vehicle } from './vehicles.js';
 import { ChaseCamera } from './camera.js';
+import { TouchControls } from './touch.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { TrafficSystem } from './traffic.js';
 import { PedSystem } from './peds.js';
 import { WantedSystem } from './wanted.js';
@@ -33,16 +38,25 @@ async function boot() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 500);
 
+  // post-processing: subtle bloom for headlights/windows/sky glow + tone mapping
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.45, 0.6, 0.82);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    composer.setSize(window.innerWidth, window.innerHeight);
   });
 
   setMsg('Building city district…');
   setMsg('Loading Punawale, Pune map…');
   const worldData = buildOSMWorld(scene, RAPIER, world);
   const input = new Input(canvas);
+  const touchControls = new TouchControls(input);
   const chase = new ChaseCamera(camera, worldData.buildingBoxes);
 
   // ---- entities ----
@@ -167,6 +181,7 @@ async function boot() {
 
     const _cpu0 = performance.now();
     input.beginFrame();
+    touchControls.update(state);
 
     // map toggle (M); Esc closes the map first, otherwise pauses
     if (input.justPressed('KeyM')) { state.mapOpen = !state.mapOpen; hud.setMapOpen(state.mapOpen); }
@@ -237,7 +252,7 @@ async function boot() {
     // CPU (simulation + gameplay + hud) cost, excluding GPU render. Smoothed.
     const _cpu = performance.now() - _cpu0;
     window.__cpuMs = (window.__cpuMs || _cpu) * 0.9 + _cpu * 0.1;
-    renderer.render(scene, camera);
+    composer.render();
     if (state.mapOpen) hud.drawFullMap(ctx);
     input.endFrame();
 

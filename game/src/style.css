@@ -117,3 +117,53 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #05060a; f
 .pausecard { text-align:center; }
 .pausecard h2 { font-size: 30px; letter-spacing: 4px; }
 .pausecard p { margin-top:10px; color:#9fb3cc; font-size:13px; }
+
+/* ---- On-screen touch/mouse controls ---- */
+#touch { position: absolute; inset: 0; z-index: 30; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+#touch .tc-drive, #touch .tc-foot { display: none; }
+#touch.driving .tc-drive { display: block; }
+#touch:not(.driving) .tc-foot { display: block; }
+#touch .tc-btn, #touch #wheel, #touch #stick, #touch .tc-pedal { pointer-events: auto; }
+
+#wheel { position: absolute; left: 20px; bottom: 20px; width: 150px; height: 150px;
+  border-radius: 50%; background: rgba(10,16,24,.34); touch-action: none; }
+#wheel-img { width: 100%; height: 100%; transition: transform .05s linear; filter: drop-shadow(0 2px 6px rgba(0,0,0,.5)); }
+
+.tc-pedals { position: absolute; right: 20px; bottom: 20px; display: flex; gap: 14px; }
+.tc-pedal { width: 92px; height: 92px; border-radius: 16px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; font-size: 22px; font-weight: 800; color: #fff;
+  border: 1px solid rgba(255,255,255,.28); box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+.tc-pedal small { font-size: 11px; letter-spacing: 1px; margin-top: 2px; opacity: .85; }
+.tc-pedal.gas { background: rgba(45,170,90,.5); }
+.tc-pedal.brake { background: rgba(200,70,60,.5); }
+.tc-pedal.on { filter: brightness(1.5); transform: scale(.96); }
+
+#stick { position: absolute; left: 24px; bottom: 24px; width: 130px; height: 130px;
+  border-radius: 50%; background: rgba(10,16,24,.3); border: 1px solid rgba(255,255,255,.18); touch-action: none; }
+#stick-knob { position: absolute; left: 41px; top: 41px; width: 48px; height: 48px; border-radius: 50%;
+  background: rgba(230,238,247,.75); box-shadow: 0 2px 8px rgba(0,0,0,.4); transition: transform .04s linear; }
+
+#touch .tc-side { position: absolute; bottom: 26px; display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+#touch:not(.driving) .tc-side { right: 20px; }
+#touch.driving .tc-side { right: 230px; }
+.tc-btn { min-width: 64px; padding: 12px 10px; border-radius: 12px; text-align: center;
+  background: rgba(14,22,32,.6); border: 1px solid rgba(255,255,255,.22); color: #eaf2ff;
+  font-size: 12px; font-weight: 700; letter-spacing: .5px; line-height: 1.15; box-shadow: 0 3px 10px rgba(0,0,0,.4); }
+.tc-btn.on { background: rgba(93,225,255,.4); }
+.tc-top { position: absolute; top: 14px; right: 16px; }
+.tc-btn.sm { min-width: 52px; padding: 8px; }
+
+/* ---- HUD reflow to make room for on-screen controls ---- */
+#minimap-wrap { top: 14px; right: 14px; left: auto; bottom: auto; width: 150px; height: 150px; }
+.hud-tr { left: 16px; right: auto; top: 14px; text-align: left; }      /* wanted stars + cash -> top-left */
+.hud-tl { top: 92px; }                                                  /* objective panel below stars */
+.hud-bl { left: 16px !important; bottom: auto !important; top: 170px; }  /* health -> upper-left */
+.hud-br { bottom: auto; top: 172px; right: 14px; text-align: right; }    /* speedo -> under minimap */
+#street { left: 50%; transform: translateX(-50%); bottom: 124px; max-width: 60%; }
+#controls { display: none; }                                            /* on-screen buttons replace the key hint */
+
+/* ---- tighten mobile HUD overlaps ---- */
+#minimap-wrap { top: 58px; width: 136px; height: 136px; }   /* below the MAP button */
+.hud-br { top: 202px; }                                       /* speedo below minimap */
+#objective { max-width: 200px; font-size: 13px; }
+#objective .obj-body { font-size: 13px; }
