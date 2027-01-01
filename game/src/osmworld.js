@@ -275,7 +275,7 @@ function mulberry(seed) {
   return function () { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 // Instanced trees (trunk + foliage) at [x,z,scale] positions.
-function addTrees(scene, list) {
+export function addTrees(scene, list) {
   if (!list.length) return;
   const dummy = new THREE.Object3D(), col = new THREE.Color();
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.26, 2.6, 8),
@@ -352,10 +352,10 @@ function makeLabel(text, cat) {
 }
 function roundRect(x, px, py, w, h, r) { x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath(); }
 
-function pushQuad(arr, ax, az, bx, bz, cx, cz, dx, dz, y) {
+export function pushQuad(arr, ax, az, bx, bz, cx, cz, dx, dz, y) {
   arr.push(ax, y, az, bx, y, bz, cx, y, cz, ax, y, az, cx, y, cz, dx, y, dz);
 }
-function addTriMesh(scene, posArr, mat, receive, uvScale) {
+export function addTriMesh(scene, posArr, mat, receive, uvScale) {
   if (!posArr.length) return;
   const g = new THREE.BufferGeometry();
   const pos = new Float32Array(posArr);
@@ -390,7 +390,7 @@ function mergeGeoms(geoms) {
 }
 
 // Append one wall quad (two triangles) with per-vertex uv + colour.
-function pushWall(W, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, nz, uw, vh, r, g, b) {
+export function pushWall(W, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, nz, uw, vh, r, g, b) {
   const P = W.pos, N = W.nor, U = W.uv, C = W.col;
   const v = [[ax, ay, az, 0, 0], [bx, by, bz, uw, 0], [cx, cy, cz, uw, vh], [dx, dy, dz, 0, vh]];
   for (const i of [0, 1, 2, 0, 2, 3]) {
@@ -398,7 +398,7 @@ function pushWall(W, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, nx, nz, uw,
   }
 }
 // Build a BufferGeometry from flat arrays (pos, nor, col, optional uv).
-function attrGeom(A, withUv) {
+export function attrGeom(A, withUv) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(A.pos), 3));
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(A.nor), 3));
@@ -408,7 +408,7 @@ function attrGeom(A, withUv) {
 }
 const _texLoader = new THREE.TextureLoader();
 // Load a CC0 PBR material (diffuse + normal + roughness) from /public/tex.
-function loadPBR(name, repeat, tileUV = true) {
+export function loadPBR(name, repeat, tileUV = true) {
   const A = import.meta.env.BASE_URL;
   const load = (file, srgb) => {
     const t = _texLoader.load(A + 'tex/' + file);

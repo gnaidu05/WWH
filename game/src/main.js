@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { initPhysics } from './physics.js';
 import { Input } from './input.js';
 import { buildOSMWorld } from './osmworld.js';
+import { buildGridWorld } from './gridworld.js';
 import { Player } from './player.js';
 import { loadCharacterModel, setCharacterFocus } from './character.js';
 import { Vehicle, loadVehicleModels } from './vehicles.js';
@@ -68,8 +69,8 @@ async function boot() {
   });
 
   setMsg('Building city district…');
-  setMsg('Loading Punawale, Pune map…');
-  const worldData = buildOSMWorld(scene, RAPIER, world);
+  setMsg('Building city…');
+  const worldData = await buildGridWorld(scene, RAPIER, world);
   setMsg('Loading vehicles…');
   await loadVehicleModels();
   await loadCharacterModel();

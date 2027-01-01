@@ -26,7 +26,7 @@ export class HUD {
       <div id="toast"></div>
       <div id="prompt"></div>
       <div id="controls"></div>
-      <div id="attrib">Punawale, Pune · Map data © OpenStreetMap contributors (ODbL)</div>
+      <div id="attrib">Grid City — driving demo</div>
       <div class="pausewrap hidden" id="pausewrap"><div class="pausecard">
         <h2>PAUSED</h2><p>Press P or Esc to resume · progress autosaves</p></div></div>
       <div id="fullmap-wrap" class="hidden">
