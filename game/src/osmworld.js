@@ -33,7 +33,8 @@ export function buildOSMWorld(scene, RAPIER, world) {
   const grass = loadPBR('grass', rep);
   const ground = new THREE.Mesh(
     new THREE.BoxGeometry(half * 2 + 60, 2, half * 2 + 60),
-    new THREE.MeshStandardMaterial({ color: 0xcfd4c2, map: grass.map, normalMap: grass.normalMap, roughnessMap: grass.roughnessMap, roughness: 1 })
+    new THREE.MeshStandardMaterial({ color: 0xcfd4c2, map: grass.map, normalMap: grass.normalMap, roughnessMap: grass.roughnessMap, roughness: 1,
+      polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
   );
   ground.position.y = -1; ground.receiveShadow = true; scene.add(ground);
   const gBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -1, 0));
@@ -50,7 +51,7 @@ export function buildOSMWorld(scene, RAPIER, world) {
       let dx = x2 - x1, dz = z2 - z1; const len = Math.hypot(dx, dz) || 1; dx /= len; dz /= len;
       const px = -dz * hwid, pz = dx * hwid; // perpendicular
       // quad (two triangles) for the ribbon
-      pushQuad(roadPos, x1 + px, z1 + pz, x1 - px, z1 - pz, x2 - px, z2 - pz, x2 + px, z2 + pz, 0.02);
+      pushQuad(roadPos, x1 + px, z1 + pz, x1 - px, z1 - pz, x2 - px, z2 - pz, x2 + px, z2 + pz, 0.04);
       // sidewalk strips just outside both kerbs — frames the road against the ground
       for (const s of [1, -1]) {
         const i0 = hwid * s, i1 = (hwid + SW) * s;
@@ -59,33 +60,33 @@ export function buildOSMWorld(scene, RAPIER, world) {
           x2 - dz * i1, z2 + dx * i1, x2 - dz * i0, z2 + dx * i0, 0.07);
       }
       // solid white edge lines just inside both kerbs — clear road demarcation
-      const ew = 0.22, eo = hwid - 0.35; // edge-line half width, offset from centre
+      const ew = 0.32, eo = hwid - 0.45; // edge-line half width, offset from centre
       for (const s of [1, -1]) {
         const ox = -dz * (eo * s), oz = dx * (eo * s);       // line centre offset
         const wx = -dz * ew, wz = dx * ew;                    // line half-width perp
         pushQuad(edgePos,
           x1 + ox + wx, z1 + oz + wz, x1 + ox - wx, z1 + oz - wz,
-          x2 + ox - wx, z2 + oz - wz, x2 + ox + wx, z2 + oz + wz, 0.035);
+          x2 + ox - wx, z2 + oz - wz, x2 + ox + wx, z2 + oz + wz, 0.06);
       }
       // dashed centre line for wider two-way roads
-      if (r.w >= 6 && !r.o) {
+      if (r.w >= 5 && !r.o) {
         for (let d = 0; d < len - 2; d += 6) {
           const a = d / len, b = Math.min(1, (d + 3) / len);
-          const mw = 0.28;
+          const mw = 0.32;
           pushQuad(markPos,
             x1 + dx * len * a - dz * mw, z1 + dz * len * a + dx * mw,
             x1 + dx * len * a + dz * mw, z1 + dz * len * a - dx * mw,
             x1 + dx * len * b + dz * mw, z1 + dz * len * b - dx * mw,
-            x1 + dx * len * b - dz * mw, z1 + dz * len * b + dx * mw, 0.04);
+            x1 + dx * len * b - dz * mw, z1 + dz * len * b + dx * mw, 0.065);
         }
       }
     }
   }
   const asphalt = loadPBR('asphalt', 0, false);
-  addTriMesh(scene, walkPos, new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.96 }), true);
-  addTriMesh(scene, roadPos, new THREE.MeshStandardMaterial({ color: 0x8c9096, map: asphalt.map, normalMap: asphalt.normalMap, roughnessMap: asphalt.roughnessMap, roughness: 1 }), true, 0.14);
-  addTriMesh(scene, edgePos, new THREE.MeshBasicMaterial({ color: 0xeef0f2 }), false);
-  addTriMesh(scene, markPos, new THREE.MeshBasicMaterial({ color: 0xf0c64e }), false);
+  addTriMesh(scene, walkPos, new THREE.MeshStandardMaterial({ color: 0xb6bcc4, roughness: 0.96, envMapIntensity: 0.3, side: THREE.DoubleSide }), true);
+  addTriMesh(scene, roadPos, new THREE.MeshStandardMaterial({ color: 0x33353a, map: asphalt.map, normalMap: asphalt.normalMap, roughnessMap: asphalt.roughnessMap, roughness: 1, metalness: 0, envMapIntensity: 0.15, side: THREE.DoubleSide }), true, 0.14);
+  addTriMesh(scene, edgePos, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), false);
+  addTriMesh(scene, markPos, new THREE.MeshBasicMaterial({ color: 0xf5c93e, side: THREE.DoubleSide }), false);
 
   // ---- buildings: window-textured facades + roofs (merged) + convex-hull colliders ----
   const winTex = makeWindowTexture();
