@@ -52,7 +52,7 @@ export function makePoliceCar() {
 }
 
 // Scale/centre/orient a model clone so it fits the physics chassis (front -> -Z).
-function fitModel(model, T) {
+function fitModel(model, T, faceY) {
   model.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(model);
   const size = new THREE.Vector3(); box.getSize(size);
@@ -62,7 +62,7 @@ function fitModel(model, T) {
   model.position.set(-center.x * s, -box.min.y * s - T.body.h * 0.5, -center.z * s);
   model.traverse((o) => { if (o.isMesh) { o.castShadow = true; if (o.material) o.material.envMapIntensity = 1.0; } });
   const wrap = new THREE.Group();
-  wrap.rotation.y = Math.PI; // Kenney cars face +Z; flip so the front is -Z (our forward)
+  wrap.rotation.y = faceY;   // per-model facing so the front points -Z (our forward)
   wrap.add(model);
   return wrap;
 }
@@ -298,7 +298,8 @@ function buildVehicleMesh(T) {
   // Prefer the real CC0 GLB model when loaded; keep the procedural body as fallback.
   const src = _models[isHauler ? 'hauler' : 'dart'];
   if (src) {
-    g.add(fitModel(src.clone(true), T));
+    // Kenney hauler faces +Z (needs a 180 flip); the user's Porsche faces -Z already.
+    g.add(fitModel(src.clone(true), T, isHauler ? Math.PI : 0));
     g.userData.wheels = [];
     return g;
   }
