@@ -104,3 +104,10 @@ quality down automatically (pixel ratio, then shadows). Note that the headless
 verifier runs on a software renderer (SwiftShader) and its FPS number does **not**
 represent real-GPU performance — the `cpuSimMsPerFrame` metric is the
 GPU-independent signal.
+
+## Third-party assets (free, CC0)
+
+These CC0 (public-domain) assets are bundled under `public/`:
+- Sky HDRI and PBR road/grass textures — Poly Haven (polyhaven.com), CC0.
+
+CC0 requires no attribution; credited here as good practice.

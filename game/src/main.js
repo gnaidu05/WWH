@@ -10,7 +10,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { TrafficSystem } from './traffic.js';
 import { PedSystem } from './peds.js';
 import { WantedSystem } from './wanted.js';
@@ -39,10 +39,18 @@ async function boot() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 500);
 
-  // image-based lighting: gives metals/paint real reflections instead of flat shading
+  // image-based lighting from a real CC0 sky (Poly Haven) — gives paint/metal
+  // true reflections and a photographic sky. Loads async; a gradient sky shows
+  // until it arrives.
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.5;
+  pmrem.compileEquirectangularShader();
+  new RGBELoader().load(import.meta.env.BASE_URL + 'hdr/sky.hdr', (hdr) => {
+    hdr.mapping = THREE.EquirectangularReflectionMapping;
+    scene.environment = pmrem.fromEquirectangular(hdr).texture;
+    scene.background = hdr;
+    scene.backgroundBlurriness = 0.0;
+    scene.environmentIntensity = 1.0;
+  });
 
   // post-processing: subtle bloom for headlights/windows/sky glow + tone mapping
   const composer = new EffectComposer(renderer);

@@ -28,12 +28,12 @@ export function buildOSMWorld(scene, RAPIER, world) {
   };
   sunFollow(0, 0);
 
-  // ---- ground (grass-textured) ----
-  const grassTex = makeGrassTexture();
-  grassTex.repeat.set((half * 2 + 60) / 8, (half * 2 + 60) / 8);
+  // ---- ground (real grass PBR material) ----
+  const rep = (half * 2 + 60) / 6;
+  const grass = loadPBR('grass', rep);
   const ground = new THREE.Mesh(
     new THREE.BoxGeometry(half * 2 + 60, 2, half * 2 + 60),
-    new THREE.MeshStandardMaterial({ color: 0x9fb074, map: grassTex, roughness: 1 })
+    new THREE.MeshStandardMaterial({ color: 0xcfd4c2, map: grass.map, normalMap: grass.normalMap, roughnessMap: grass.roughnessMap, roughness: 1 })
   );
   ground.position.y = -1; ground.receiveShadow = true; scene.add(ground);
   const gBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -1, 0));
@@ -81,9 +81,9 @@ export function buildOSMWorld(scene, RAPIER, world) {
       }
     }
   }
-  const asphaltTex = makeAsphaltTexture();
+  const asphalt = loadPBR('asphalt', 0, false);
   addTriMesh(scene, walkPos, new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.96 }), true);
-  addTriMesh(scene, roadPos, new THREE.MeshStandardMaterial({ color: 0x6a6d74, map: asphaltTex, roughness: 0.95 }), true, 0.12);
+  addTriMesh(scene, roadPos, new THREE.MeshStandardMaterial({ color: 0x8c9096, map: asphalt.map, normalMap: asphalt.normalMap, roughnessMap: asphalt.roughnessMap, roughness: 1 }), true, 0.14);
   addTriMesh(scene, edgePos, new THREE.MeshBasicMaterial({ color: 0xeef0f2 }), false);
   addTriMesh(scene, markPos, new THREE.MeshBasicMaterial({ color: 0xf0c64e }), false);
 
@@ -360,6 +360,20 @@ function attrGeom(A, withUv) {
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(A.col), 3));
   if (withUv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(A.uv), 2));
   return g;
+}
+const _texLoader = new THREE.TextureLoader();
+// Load a CC0 PBR material (diffuse + normal + roughness) from /public/tex.
+function loadPBR(name, repeat, tileUV = true) {
+  const A = import.meta.env.BASE_URL;
+  const load = (file, srgb) => {
+    const t = _texLoader.load(A + 'tex/' + file);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    if (tileUV && repeat) t.repeat.set(repeat, repeat);
+    return t;
+  };
+  return { map: load(name + '_diff.jpg', true), normalMap: load(name + '_nor.jpg', false), roughnessMap: load(name + '_rough.jpg', false) };
 }
 // Vertical gradient sky backdrop (deep blue zenith -> hazy horizon).
 function makeSkyTexture() {
