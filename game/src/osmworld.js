@@ -91,6 +91,7 @@ export function buildOSMWorld(scene, RAPIER, world) {
   // ---- buildings: window-textured facades + roofs (merged) + convex-hull colliders ----
   const winTex = makeWindowTexture();
   const winRough = makeWindowRough();
+  const winBump = makeWindowBump();
   const TINTS = [0xd9d2c6, 0xcf9e7e, 0xb9c2cc, 0xd8c9a2, 0xc2cacf, 0xcdb9a6]; // concrete/brick/grey/sandstone
   const ROOF = [0x4a4e54, 0x585048, 0x44484e, 0x5a4e46];
   const WIN_W = 3.6, WIN_H = 3.3; // metres per window cell (UV tiling)
@@ -149,7 +150,7 @@ export function buildOSMWorld(scene, RAPIER, world) {
   });
 
   const wallMesh = new THREE.Mesh(attrGeom(wall, true), new THREE.MeshStandardMaterial({
-    map: winTex, roughnessMap: winRough, vertexColors: true, roughness: 1.0, metalness: 0.25, envMapIntensity: 0.9, side: THREE.DoubleSide }));
+    map: winTex, roughnessMap: winRough, bumpMap: winBump, bumpScale: 1.4, vertexColors: true, roughness: 1.0, metalness: 0.25, envMapIntensity: 0.9, side: THREE.DoubleSide }));
   wallMesh.castShadow = true; wallMesh.receiveShadow = true; wallMesh.frustumCulled = false;
   scene.add(wallMesh);
   const roofMesh = new THREE.Mesh(attrGeom(roof, false), new THREE.MeshStandardMaterial({
@@ -270,22 +271,57 @@ function mulberry(seed) {
 function addTrees(scene, list) {
   if (!list.length) return;
   const dummy = new THREE.Object3D(), col = new THREE.Color();
-  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.22, 2.4, 6),
-    new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.95 }), list.length);
-  const foliage = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.5, 0),
-    new THREE.MeshStandardMaterial({ vertexColors: false, roughness: 0.85, flatShading: true }), list.length);
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.26, 2.6, 8),
+    new THREE.MeshStandardMaterial({ color: 0x5a4632, map: makeBarkTexture(), roughness: 0.95 }), list.length);
+  // Rounder, irregular canopy with a leafy texture (vs a flat faceted blob).
+  const fgeo = new THREE.IcosahedronGeometry(1.5, 2);
+  const pa = fgeo.attributes.position;
+  for (let i = 0; i < pa.count; i++) {
+    const nx = pa.getX(i), ny = pa.getY(i), nz = pa.getZ(i);
+    const n = 1 + (Math.sin(nx * 5.1) * Math.cos(nz * 4.3) + Math.sin(ny * 6.2)) * 0.12;
+    pa.setXYZ(i, nx * n, ny * n * 0.92, nz * n);
+  }
+  fgeo.computeVertexNormals();
+  const leaf = makeLeafTexture();
+  const foliage = new THREE.InstancedMesh(fgeo,
+    new THREE.MeshStandardMaterial({ map: leaf, roughness: 0.9 }), list.length);
   foliage.castShadow = true;
   list.forEach(([x, z, s], i) => {
-    dummy.position.set(x, 1.2 * s, z); dummy.rotation.set(0, i * 1.7, 0); dummy.scale.setScalar(s);
+    dummy.position.set(x, 1.3 * s, z); dummy.rotation.set(0, i * 1.7, 0); dummy.scale.set(s, s * 1.08, s);
     dummy.updateMatrix(); trunk.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(x, 2.4 * s + 1.1 * s, z); dummy.scale.setScalar(s * (0.9 + (i % 5) * 0.08));
+    dummy.position.set(x, 2.6 * s + 1.0 * s, z); dummy.rotation.set((i % 3) * 0.2, i * 1.7, 0);
+    dummy.scale.set(s * (0.85 + (i % 5) * 0.09), s * (0.95 + (i % 4) * 0.08), s * (0.85 + (i % 3) * 0.1));
     dummy.updateMatrix(); foliage.setMatrixAt(i, dummy.matrix);
-    col.setHSL(0.27 + (i % 7) * 0.012, 0.5, 0.3 + (i % 4) * 0.03); foliage.setColorAt(i, col);
+    col.setHSL(0.25 + (i % 7) * 0.014, 0.45 + (i % 3) * 0.06, 0.34 + (i % 4) * 0.035); foliage.setColorAt(i, col);
   });
   trunk.instanceMatrix.needsUpdate = true; foliage.instanceMatrix.needsUpdate = true;
   if (foliage.instanceColor) foliage.instanceColor.needsUpdate = true;
   trunk.frustumCulled = false; foliage.frustumCulled = false;
   scene.add(trunk); scene.add(foliage);
+}
+// Mottled leaf texture for foliage.
+function makeLeafTexture() {
+  const s = 128, c = document.createElement('canvas'); c.width = c.height = s;
+  const x = c.getContext('2d');
+  x.fillStyle = '#4f7a34'; x.fillRect(0, 0, s, s);
+  for (let i = 0; i < 2200; i++) {
+    const g = 70 + Math.random() * 90;
+    x.fillStyle = `rgba(${30 + Math.random() * 40},${g},${30 + Math.random() * 30},${0.4 + Math.random() * 0.4})`;
+    x.beginPath(); x.arc(Math.random() * s, Math.random() * s, 1 + Math.random() * 2.5, 0, 6.28); x.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); t.anisotropy = 4;
+  return t;
+}
+// Vertical bark streaks for trunks.
+function makeBarkTexture() {
+  const s = 64, c = document.createElement('canvas'); c.width = c.height = s;
+  const x = c.getContext('2d');
+  x.fillStyle = '#5a4632'; x.fillRect(0, 0, s, s);
+  for (let i = 0; i < 40; i++) { const v = 30 + Math.random() * 50; x.strokeStyle = `rgba(${v},${v * 0.75},${v * 0.5},0.5)`; x.lineWidth = 1 + Math.random(); x.beginPath(); const px = Math.random() * s; x.moveTo(px, 0); x.lineTo(px + (Math.random() - 0.5) * 6, s); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  return t;
 }
 // Floating text label as a camera-facing sprite.
 const LABEL_ICON = { temple: '🛕', bank: '🏦', hospital: '✚', food: '🍽', hotel: '🛏', school: '🎓', fuel: '⛽', pharmacy: '✚', shop: '🛍', building: '🏢', poi: '📍' };
@@ -418,6 +454,19 @@ function makeAsphaltTexture() {
   for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(Math.random() * s, 0); x.lineTo(Math.random() * s, s); x.stroke(); }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  return t;
+}
+// Height/bump map so windows sit recessed behind raised mullions — real facade relief.
+function makeWindowBump() {
+  const s = 64, c = document.createElement('canvas'); c.width = c.height = s;
+  const x = c.getContext('2d');
+  x.fillStyle = '#8a8a8a'; x.fillRect(0, 0, s, s);      // wall (mid height)
+  for (let i = 0; i < 80; i++) { const v = 120 + Math.random() * 30; x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(Math.random() * s, Math.random() * s, 1, 1); } // concrete grain
+  const m = 14, w = s - m * 2, hh = s - m * 2;
+  x.fillStyle = '#e6e6e6'; x.fillRect(m - 3, m - 3, w + 6, hh + 6); // raised mullion frame
+  x.fillStyle = '#2a2a2a'; x.fillRect(m, m, w, hh);     // glass recessed
+  const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
   return t;
 }

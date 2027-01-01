@@ -53,7 +53,7 @@ async function boot() {
     scene.environmentIntensity = 0.65;
   });
 
-  // post-processing: subtle bloom for headlights/windows/sky glow + tone mapping
+  // post-processing: subtle bloom + tone mapping
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.28, 0.6, 0.9);
