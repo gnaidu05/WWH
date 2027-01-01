@@ -6,6 +6,7 @@ export class HUD {
     const root = document.getElementById('hud');
     root.innerHTML = `
       <div id="minimap-wrap"><canvas id="minimap" width="190" height="190"></canvas></div>
+      <div id="street"></div>
       <div class="hud-tr">
         <div id="wanted-wrap"><span class="stars" id="stars"></span></div>
         <div id="cash">$0</div>
@@ -47,6 +48,8 @@ export class HUD {
     this.navEl = document.getElementById('nav');
     this.navArrow = this.navEl.querySelector('.nav-arrow');
     this.navDist = this.navEl.querySelector('.nav-dist');
+    this.streetEl = document.getElementById('street');
+    this._streetT = 0;
     this.mtimerVal = this.mtimer.querySelector('.mt-val');
     this._toastT = 0;
     this._lastLevel = -1;
@@ -127,10 +130,36 @@ export class HUD {
       this.navArrow.style.transform = `rotate(${(bearing - heading) * 180 / Math.PI}deg)`;
     }
 
+    // current street name (nearest named road), throttled
+    if (performance.now() > this._streetT) {
+      this._streetT = performance.now() + 300;
+      const pp = st.mode === 'drive' ? st.vehicle.position : ctx.player.position;
+      const nm = this.nearestStreet(ctx, pp.x, pp.z);
+      if (nm !== this._streetName) {
+        this._streetName = nm;
+        this.streetEl.textContent = nm || '';
+        this.streetEl.style.opacity = nm ? '1' : '0';
+      }
+    }
+
     // toast timeout
     if (this._toastT && performance.now() > this._toastT) { this.toastEl.classList.remove('show'); this._toastT = 0; }
 
     this.drawMinimap(ctx);
+  }
+
+  // Nearest named road to (x,z), within ~22m; '' if none.
+  nearestStreet(ctx, x, z) {
+    let best = '', bd = 22 * 22;
+    for (const r of (ctx.worldData.roads || [])) {
+      if (!r.nm) continue;
+      const p = r.p;
+      for (let i = 0; i < p.length - 1; i++) {
+        const d = segDist2(x, z, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1]);
+        if (d < bd) { bd = d; best = r.nm; }
+      }
+    }
+    return best;
   }
 
   drawMinimap(ctx) {
@@ -171,6 +200,15 @@ export class HUD {
       c.strokeStyle = '#0a1424'; c.lineWidth = 1.5; c.stroke();
     }
 
+    // landmark POIs (small amber squares)
+    const R2 = viewM * 0.6;
+    c.fillStyle = '#ffcf6b';
+    for (const po of (ctx.worldData.pois || [])) {
+      if (Math.abs(po.x - pp.x) > R2 || Math.abs(po.z - pp.z) > R2) continue;
+      const { mx, my } = toMap(po.x, po.z);
+      c.fillRect(mx - 2, my - 2, 4, 4);
+    }
+
     // mission markers
     for (const m of ctx.missions.markers()) {
       const { mx, my } = toMap(m.x, m.z);
@@ -196,4 +234,12 @@ export class HUD {
     c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 2;
     c.strokeRect(1, 1, W - 2, H - 2);
   }
+}
+
+// Squared distance from point (px,pz) to segment (ax,az)-(bx,bz).
+function segDist2(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az; const l2 = dx * dx + dz * dz || 1;
+  let t = ((px - ax) * dx + (pz - az) * dz) / l2; t = Math.max(0, Math.min(1, t));
+  const cx = ax + t * dx, cz = az + t * dz;
+  return (px - cx) ** 2 + (pz - cz) ** 2;
 }

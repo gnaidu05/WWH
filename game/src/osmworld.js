@@ -152,6 +152,63 @@ export function buildOSMWorld(scene, RAPIER, world) {
   roofMesh.castShadow = true; roofMesh.receiveShadow = true; roofMesh.frustumCulled = false;
   scene.add(roofMesh);
 
+  // ---- green areas + water (recognisable map features) ----
+  const greenArr = { pos: [] }, waterArr = { pos: [] }, pitchArr = { pos: [] };
+  for (const a of (MAP.areas || [])) {
+    const dst = a.k === 'water' ? waterArr : a.k === 'pitch' ? pitchArr : greenArr;
+    const y = a.k === 'water' ? 0.015 : 0.018;
+    const contour = a.poly.map(p => new THREE.Vector2(p[0], p[1]));
+    let tris = []; try { tris = THREE.ShapeUtils.triangulateShape(contour, []); } catch (e) {}
+    for (const [i, j, k] of tris) for (const idx of [i, j, k]) dst.pos.push(a.poly[idx][0], y, a.poly[idx][1]);
+  }
+  addTriMesh(scene, greenArr.pos, new THREE.MeshStandardMaterial({ color: 0x5f7a40, roughness: 1 }), true);
+  addTriMesh(scene, pitchArr.pos, new THREE.MeshStandardMaterial({ color: 0x6f9147, roughness: 1 }), true);
+  addTriMesh(scene, waterArr.pos, new THREE.MeshStandardMaterial({ color: 0x3f7fa6, roughness: 0.35, metalness: 0.2 }), true);
+
+  // ---- trees: tree-lined streets + fill green areas (instanced) ----
+  const rng = mulberry(9823);
+  const clearB = (x, z, r) => { for (const b of buildingBoxes) if (Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r) return false; return true; };
+  const inPoly = (x, z, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi) + xi)) c = !c; } return c; };
+  const trees = [];
+  // along roads, on the far side of the sidewalk
+  for (const r of MAP.roads) {
+    const off = r.w / 2 + 2.6;
+    for (let i = 0; i < r.p.length - 1; i++) {
+      const [x1, z1] = r.p[i], [x2, z2] = r.p[i + 1];
+      let dx = x2 - x1, dz = z2 - z1; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+      for (let d = 4; d < L - 2; d += 16) {
+        for (const s of [1, -1]) {
+          if (rng() < 0.4) {
+            const tx = x1 + dx * d - dz * off * s, tz = z1 + dz * d + dx * off * s;
+            if (clearB(tx, tz, 1.5)) trees.push([tx, tz, 0.85 + rng() * 0.5]);
+          }
+        }
+      }
+    }
+  }
+  // fill green areas
+  for (const a of (MAP.areas || [])) {
+    if (a.k === 'water') continue;
+    let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
+    for (const [x, z] of a.poly) { minx = Math.min(minx, x); maxx = Math.max(maxx, x); minz = Math.min(minz, z); maxz = Math.max(maxz, z); }
+    const n = Math.min(120, Math.floor((maxx - minx) * (maxz - minz) / 260));
+    for (let t = 0; t < n; t++) {
+      const x = minx + rng() * (maxx - minx), z = minz + rng() * (maxz - minz);
+      if (inPoly(x, z, a.poly) && clearB(x, z, 1)) trees.push([x, z, 0.9 + rng() * 0.7]);
+    }
+  }
+  addTrees(scene, trees);
+
+  // ---- landmark labels: named POIs + named buildings (3D sprites) ----
+  const labels = [];
+  for (const po of (MAP.pois || [])) labels.push({ x: po.x, z: po.z, y: 6, text: po.nm, cat: po.c });
+  for (const b of MAP.buildings) if (b.nm) {
+    let cx = 0, cz = 0; for (const [x, z] of b.poly) { cx += x; cz += z; } cx /= b.poly.length; cz /= b.poly.length;
+    labels.push({ x: cx, z: cz, y: b.h + 4, text: b.nm, cat: 'building' });
+  }
+  for (const L of labels) { const s = makeLabel(L.text, L.cat); s.position.set(L.x, L.y, L.z); scene.add(s); }
+
+
   // ---- perimeter walls ----
   const wallMat = new THREE.MeshStandardMaterial({ color: 0x10161e, roughness: 1 });
   for (const [wx, wz, ww, wd] of [[0, half, half * 2, 3], [0, -half, half * 2, 3], [half, 0, 3, half * 2], [-half, 0, 3, half * 2]]) {
@@ -185,10 +242,56 @@ export function buildOSMWorld(scene, RAPIER, world) {
   const sn = nodes[graph.nearest(0, 0)];
   const spawn = { x: sn.x, z: sn.z };
 
-  return { graph, buildingBoxes, isClear, spawn, half, sidewalkY: 0, roads: MAP.roads, meta: MAP.meta, sunFollow };
+  return { graph, buildingBoxes, isClear, spawn, half, sidewalkY: 0, roads: MAP.roads, pois: MAP.pois || [], labels, meta: MAP.meta, sunFollow };
 }
 
 // ---------- helpers ----------
+function mulberry(seed) {
+  return function () { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+// Instanced trees (trunk + foliage) at [x,z,scale] positions.
+function addTrees(scene, list) {
+  if (!list.length) return;
+  const dummy = new THREE.Object3D(), col = new THREE.Color();
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.22, 2.4, 6),
+    new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.95 }), list.length);
+  const foliage = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.5, 0),
+    new THREE.MeshStandardMaterial({ vertexColors: false, roughness: 0.85, flatShading: true }), list.length);
+  foliage.castShadow = true;
+  list.forEach(([x, z, s], i) => {
+    dummy.position.set(x, 1.2 * s, z); dummy.rotation.set(0, i * 1.7, 0); dummy.scale.setScalar(s);
+    dummy.updateMatrix(); trunk.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x, 2.4 * s + 1.1 * s, z); dummy.scale.setScalar(s * (0.9 + (i % 5) * 0.08));
+    dummy.updateMatrix(); foliage.setMatrixAt(i, dummy.matrix);
+    col.setHSL(0.27 + (i % 7) * 0.012, 0.5, 0.3 + (i % 4) * 0.03); foliage.setColorAt(i, col);
+  });
+  trunk.instanceMatrix.needsUpdate = true; foliage.instanceMatrix.needsUpdate = true;
+  if (foliage.instanceColor) foliage.instanceColor.needsUpdate = true;
+  trunk.frustumCulled = false; foliage.frustumCulled = false;
+  scene.add(trunk); scene.add(foliage);
+}
+// Floating text label as a camera-facing sprite.
+const LABEL_ICON = { temple: '🛕', bank: '🏦', hospital: '✚', food: '🍽', hotel: '🛏', school: '🎓', fuel: '⛽', pharmacy: '✚', shop: '🛍', building: '🏢', poi: '📍' };
+function makeLabel(text, cat) {
+  const pad = 14, fs = 30, icon = LABEL_ICON[cat] || '📍';
+  const mc = document.createElement('canvas'); const mx = mc.getContext('2d');
+  mx.font = `600 ${fs}px -apple-system, "Segoe UI", Roboto, sans-serif`;
+  const label = icon + '  ' + text;
+  const w = Math.ceil(mx.measureText(label).width) + pad * 2;
+  const h = fs + pad * 2;
+  mc.width = w; mc.height = h;
+  mx.font = `600 ${fs}px -apple-system, "Segoe UI", Roboto, sans-serif`;
+  mx.fillStyle = 'rgba(8,16,24,0.82)'; roundRect(mx, 0, 0, w, h, 12); mx.fill();
+  mx.strokeStyle = 'rgba(255,255,255,0.22)'; mx.lineWidth = 2; roundRect(mx, 1, 1, w - 2, h - 2, 11); mx.stroke();
+  mx.fillStyle = '#eaf2ff'; mx.textBaseline = 'middle'; mx.fillText(label, pad, h / 2 + 2);
+  const tex = new THREE.CanvasTexture(mc); tex.colorSpace = THREE.SRGBColorSpace;
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: true, depthWrite: false, sizeAttenuation: true }));
+  const sc = 0.03; spr.scale.set(w * sc, h * sc, 1);
+  spr.renderOrder = 5;
+  return spr;
+}
+function roundRect(x, px, py, w, h, r) { x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath(); }
+
 function pushQuad(arr, ax, az, bx, bz, cx, cz, dx, dz, y) {
   arr.push(ax, y, az, bx, y, bz, cx, y, cz, ax, y, az, cx, y, cz, dx, y, dz);
 }
