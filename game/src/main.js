@@ -35,7 +35,7 @@ async function boot() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.82;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 500);
@@ -50,13 +50,13 @@ async function boot() {
     scene.environment = pmrem.fromEquirectangular(hdr).texture;
     scene.background = hdr;
     scene.backgroundBlurriness = 0.0;
-    scene.environmentIntensity = 1.0;
+    scene.environmentIntensity = 0.65;
   });
 
   // post-processing: subtle bloom for headlights/windows/sky glow + tone mapping
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.45, 0.6, 0.82);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.28, 0.6, 0.9);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 

@@ -14,8 +14,8 @@ export function buildOSMWorld(scene, RAPIER, world) {
   // ---- sky / fog / light (bright hazy daytime for map legibility) ----
   scene.background = makeSkyTexture();
   scene.fog = new THREE.Fog(0xc3d2e0, 170, 470);
-  scene.add(new THREE.HemisphereLight(0xdae8f5, 0x72725f, 1.15));
-  const sun = new THREE.DirectionalLight(0xfff2d4, 1.7);
+  scene.add(new THREE.HemisphereLight(0xdae8f5, 0x72725f, 0.7));
+  const sun = new THREE.DirectionalLight(0xfff2d4, 1.15);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const S = 140; // shadow frustum follows the player
@@ -44,8 +44,8 @@ export function buildOSMWorld(scene, RAPIER, world) {
   // ---- roads (sidewalks + merged ribbon + dashed centre + solid edge lines) ----
   const roadPos = [], markPos = [], edgePos = [], walkPos = [];
   for (const r of MAP.roads) {
-    const pts = r.p, hwid = Math.max(r.w * 1.15, 5) / 2; // modest widening; asphalt+markings read as a road
-    const SW = 1.6; // sidewalk width
+    const pts = r.p, hwid = Math.max(r.w, 4.5) / 2; // modest widening; asphalt+markings read as a road
+    const SW = 1.2; // sidewalk width
     for (let i = 0; i < pts.length - 1; i++) {
       const [x1, z1] = pts[i], [x2, z2] = pts[i + 1];
       let dx = x2 - x1, dz = z2 - z1; const len = Math.hypot(dx, dz) || 1; dx /= len; dz /= len;
@@ -177,7 +177,7 @@ export function buildOSMWorld(scene, RAPIER, world) {
   const trees = [];
   // along roads, on the far side of the sidewalk
   for (const r of MAP.roads) {
-    const off = Math.max(r.w * 1.15, 5) / 2 + 3.4;
+    const off = Math.max(r.w, 4.5) / 2 + 3.4;
     for (let i = 0; i < r.p.length - 1; i++) {
       const [x1, z1] = r.p[i], [x2, z2] = r.p[i + 1];
       let dx = x2 - x1, dz = z2 - z1; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
@@ -204,7 +204,7 @@ export function buildOSMWorld(scene, RAPIER, world) {
   }
   // scatter trees across the open land so it doesn't feel empty (avoid buildings + roads)
   const roadSegs = [];
-  for (const r of MAP.roads) for (let i = 0; i < r.p.length - 1; i++) roadSegs.push([r.p[i][0], r.p[i][1], r.p[i + 1][0], r.p[i + 1][1], Math.max(r.w * 1.15, 5) / 2 + 2]);
+  for (const r of MAP.roads) for (let i = 0; i < r.p.length - 1; i++) roadSegs.push([r.p[i][0], r.p[i][1], r.p[i + 1][0], r.p[i + 1][1], Math.max(r.w, 4.5) / 2 + 2]);
   const nearRoad = (x, z) => { for (const [ax, az, bx, bz, w] of roadSegs) { const dxs = bx - ax, dzs = bz - az, l2 = dxs * dxs + dzs * dzs || 1; let t = ((x - ax) * dxs + (z - az) * dzs) / l2; t = Math.max(0, Math.min(1, t)); const cx = ax + t * dxs, cz = az + t * dzs; if ((x - cx) ** 2 + (z - cz) ** 2 < w * w) return true; } return false; };
   const step = 26;
   for (let gx = -half + 10; gx < half; gx += step) {
