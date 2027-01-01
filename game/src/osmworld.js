@@ -88,14 +88,18 @@ export function buildOSMWorld(scene, RAPIER, world) {
   addTriMesh(scene, edgePos, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), false);
   addTriMesh(scene, markPos, new THREE.MeshBasicMaterial({ color: 0xf5c93e, side: THREE.DoubleSide }), false);
 
-  // ---- buildings: window-textured facades + roofs (merged) + convex-hull colliders ----
-  const winTex = makeWindowTexture();
-  const winRough = makeWindowRough();
-  const winBump = makeWindowBump();
-  const TINTS = [0xd9d2c6, 0xcf9e7e, 0xb9c2cc, 0xd8c9a2, 0xc2cacf, 0xcdb9a6]; // concrete/brick/grey/sandstone
+  // ---- buildings: real photographic NYC facades (user-supplied) + roofs ----
+  // Six facade textures; each building is assigned one and its walls merged into
+  // that facade's mesh (6 draw calls) so the whole city reads as real buildings.
+  const FACADES = [];
+  for (let i = 0; i < 6; i++) {
+    const t = _texLoader.load(import.meta.env.BASE_URL + `tex/facade${i}.jpg`);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    FACADES.push(t);
+  }
   const ROOF = [0x4a4e54, 0x585048, 0x44484e, 0x5a4e46];
-  const WIN_W = 3.6, WIN_H = 3.3; // metres per window cell (UV tiling)
-  const wall = { pos: [], nor: [], uv: [], col: [] };
+  const FACADE_M = 12; // metres per facade tile (keeps window rows ~floor-sized)
+  const walls = Array.from({ length: 6 }, () => ({ pos: [], nor: [], uv: [], col: [] }));
   const roof = { pos: [], nor: [], col: [] };
   const buildingBoxes = [];
   const tmpC = new THREE.Color();
@@ -107,20 +111,19 @@ export function buildOSMWorld(scene, RAPIER, world) {
     cx /= n; cz /= n;
     buildingBoxes.push({ x: (minx + maxx) / 2, z: (minz + maxz) / 2, w: maxx - minx, d: maxz - minz });
 
-    tmpC.setHex(TINTS[(bi * 7) % TINTS.length]);
-    const cr = tmpC.r, cg = tmpC.g, cb = tmpC.b;
-    const vh = h / WIN_H;
+    const fi = (bi * 3 + ((h > 24) ? 1 : 0)) % 6;   // vary facade; taller buildings bias to a different set
+    const wall = walls[fi];
+    const shade = 0.82 + (bi % 5) * 0.045;            // subtle per-building brightness variation
+    const vh = Math.max(1, Math.round(h / FACADE_M));
 
     for (let i = 0; i < n; i++) {
       const [ax, az] = poly[i], [bx, bz] = poly[(i + 1) % n];
       let ex = bx - ax, ez = bz - az; const L = Math.hypot(ex, ez); if (L < 0.01) continue; ex /= L; ez /= L;
-      // outward normal (flip toward away-from-centroid)
       let nx = ez, nz = -ex;
       const mx = (ax + bx) / 2, mz = (az + bz) / 2;
       if (nx * (mx - cx) + nz * (mz - cz) < 0) { nx = -nx; nz = -nz; }
-      const uw = L / WIN_W;
-      // two triangles: A0,B0,B1 / A0,B1,A1
-      pushWall(wall, ax, 0, az, bx, 0, bz, bx, h, bz, ax, h, az, nx, nz, uw, vh, cr, cg, cb);
+      const uw = Math.max(1, Math.round(L / FACADE_M));
+      pushWall(wall, ax, 0, az, bx, 0, bz, bx, h, bz, ax, h, az, nx, nz, uw, vh, shade, shade, shade);
     }
     // roof cap
     const contour = poly.map(p => new THREE.Vector2(p[0], p[1]));
@@ -149,14 +152,18 @@ export function buildOSMWorld(scene, RAPIER, world) {
     }
   });
 
-  const wallMesh = new THREE.Mesh(attrGeom(wall, true), new THREE.MeshStandardMaterial({
-    map: winTex, roughnessMap: winRough, bumpMap: winBump, bumpScale: 1.4, vertexColors: true, roughness: 1.0, metalness: 0.25, envMapIntensity: 0.9, side: THREE.DoubleSide }));
-  wallMesh.castShadow = true; wallMesh.receiveShadow = true; wallMesh.frustumCulled = false;
-  scene.add(wallMesh);
+  for (let i = 0; i < 6; i++) {
+    if (!walls[i].pos.length) continue;
+    const m = new THREE.Mesh(attrGeom(walls[i], true), new THREE.MeshStandardMaterial({
+      map: FACADES[i], vertexColors: true, roughness: 0.82, metalness: 0.06, envMapIntensity: 0.4, side: THREE.DoubleSide }));
+    m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
+    scene.add(m);
+  }
   const roofMesh = new THREE.Mesh(attrGeom(roof, false), new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
   roofMesh.castShadow = true; roofMesh.receiveShadow = true; roofMesh.frustumCulled = false;
   scene.add(roofMesh);
+
 
   // ---- green areas + water (recognisable map features) ----
   const greenArr = { pos: [] }, waterArr = { pos: [] }, pitchArr = { pos: [] };
