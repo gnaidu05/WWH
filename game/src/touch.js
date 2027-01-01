@@ -95,15 +95,26 @@ export class TouchControls {
   }
 
   _bindWheel() {
-    let active = null, startX = 0, startSteer = 0;
-    const range = Math.max(70, window.innerWidth * 0.18);
+    // Rotary wheel: steer by rotating the finger around the wheel's centre.
+    // Accumulating the per-move angle delta means full lock is reachable both
+    // ways with a small motion, independent of where the wheel sits on screen.
+    let active = null, lastAng = 0;
+    const MAXROT = 2.0; // radians of finger rotation for full steering lock
+    const ang = (e) => {
+      const r = this.wheel.getBoundingClientRect();
+      return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
+    };
     this.wheel.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); active = e.pointerId; startX = e.clientX; startSteer = this.steer;
+      e.preventDefault(); active = e.pointerId; lastAng = ang(e);
       this.wheel.setPointerCapture(e.pointerId);
     });
     this.wheel.addEventListener('pointermove', (e) => {
       if (active !== e.pointerId) return;
-      this.steer = Math.max(-1, Math.min(1, startSteer + (e.clientX - startX) / range));
+      const a = ang(e); let d = a - lastAng;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      lastAng = a;
+      this.steer = Math.max(-1, Math.min(1, this.steer + d / MAXROT));
       this.wheelImg.style.transform = `rotate(${this.steer * 130}deg)`;
       this._applyDriveMove();
     });
