@@ -111,3 +111,4 @@ These CC0 (public-domain) assets are bundled under `public/`:
 - Sky HDRI and PBR road/grass textures — Poly Haven (polyhaven.com), CC0.
 
 CC0 requires no attribution; credited here as good practice.
+- Vehicle models (Car Kit) — Kenney (kenney.nl), CC0.

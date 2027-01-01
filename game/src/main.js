@@ -3,7 +3,7 @@ import { initPhysics } from './physics.js';
 import { Input } from './input.js';
 import { buildOSMWorld } from './osmworld.js';
 import { Player } from './player.js';
-import { Vehicle } from './vehicles.js';
+import { Vehicle, loadVehicleModels } from './vehicles.js';
 import { ChaseCamera } from './camera.js';
 import { TouchControls } from './touch.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -69,6 +69,8 @@ async function boot() {
   setMsg('Building city district…');
   setMsg('Loading Punawale, Pune map…');
   const worldData = buildOSMWorld(scene, RAPIER, world);
+  setMsg('Loading vehicles…');
+  await loadVehicleModels();
   const input = new Input(canvas);
   const touchControls = new TouchControls(input);
   const chase = new ChaseCamera(camera, worldData.buildingBoxes);

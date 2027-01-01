@@ -1,6 +1,33 @@
 import * as THREE from 'three';
 import { PHYS } from './config.js';
 import { group } from './physics.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+// Cached CC0 Kenney Car-Kit GLB models (public-domain), loaded once at startup.
+const _models = {};
+export async function loadVehicleModels() {
+  const loader = new GLTFLoader();
+  const A = import.meta.env.BASE_URL;
+  const one = (key, file) => new Promise((res) => loader.load(A + 'models/' + file,
+    (g) => { _models[key] = g.scene; res(); }, undefined, () => res()));
+  await Promise.all([one('dart', 'dart.glb'), one('hauler', 'hauler.glb')]);
+}
+
+// Scale/centre/orient a model clone so it fits the physics chassis (front -> -Z).
+function fitModel(model, T) {
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(model);
+  const size = new THREE.Vector3(); box.getSize(size);
+  const center = new THREE.Vector3(); box.getCenter(center);
+  const s = (T.body.l * 1.2) / (size.z || 1);
+  model.scale.setScalar(s);
+  model.position.set(-center.x * s, -box.min.y * s - T.body.h * 0.5, -center.z * s);
+  model.traverse((o) => { if (o.isMesh) { o.castShadow = true; if (o.material) o.material.envMapIntensity = 1.0; } });
+  const wrap = new THREE.Group();
+  wrap.rotation.y = Math.PI; // Kenney cars face +Z; flip so the front is -Z (our forward)
+  wrap.add(model);
+  return wrap;
+}
 
 // Two hand-tuned vehicle profiles with materially different feel.
 export const VEHICLE_TYPES = {
@@ -191,9 +218,9 @@ export class Vehicle {
     const r = this.body.rotation();
     this.mesh.position.set(t.x, t.y, t.z);
     this.mesh.quaternion.set(r.x, r.y, r.z, r.w);
-    // wheels
+    // wheels (procedural body only; GLB models have wheels baked in)
     this._wheelRot -= this.speedMS * 0.06;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < this.wheelMeshes.length; i++) {
       const wm = this.wheelMeshes[i];
       const susp = this.vc.wheelSuspensionLength(i) ?? this.type.suspRest;
       wm.position.y = this.type.wheelY - (susp - this.type.suspRest);
@@ -230,6 +257,13 @@ function buildCarBody(T, mat) {
 function buildVehicleMesh(T) {
   const g = new THREE.Group();
   const isHauler = T.name.includes('Hauler');
+  // Prefer the real CC0 GLB model when loaded; keep the procedural body as fallback.
+  const src = _models[isHauler ? 'hauler' : 'dart'];
+  if (src) {
+    g.add(fitModel(src.clone(true), T));
+    g.userData.wheels = [];
+    return g;
+  }
   const bodyMat = new THREE.MeshStandardMaterial({ color: T.color, roughness: 0.22, metalness: 0.85, envMapIntensity: 1.1 });
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x0c1016, roughness: 0.06, metalness: 0.5, envMapIntensity: 1.3 });
   const trimMat = new THREE.MeshStandardMaterial({ color: 0x15181f, roughness: 0.5, metalness: 0.3 });
