@@ -39,9 +39,9 @@ export class ChaseCamera {
       while (d < -Math.PI) d += Math.PI * 2;
       this.yaw += d * Math.min(1, dt * 2.6);
     }
-    this.targetDist = 9.5 + Math.min(4, Math.abs(speed) * 0.12);
-    this.pitch = THREE.MathUtils.lerp(this.pitch, 0.3, dt * 2);
-    this._apply(targetPos, 2.2, dt);
+    this.targetDist = 12 + Math.min(5, Math.abs(speed) * 0.14);
+    this.pitch = THREE.MathUtils.lerp(this.pitch, 0.38, dt * 2);
+    this._apply(targetPos, 3.0, dt);
   }
 
   _apply(target, height, dt) {

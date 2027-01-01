@@ -167,3 +167,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #05060a; f
 .hud-br { top: 202px; }                                       /* speedo below minimap */
 #objective { max-width: 200px; font-size: 13px; }
 #objective .obj-body { font-size: 13px; }
+
+/* ---- fix driving control overlap on phones (final layout) ---- */
+#wheel { width: 128px; height: 128px; left: 16px; bottom: 16px; }
+.tc-pedals { right: 16px; bottom: 16px; gap: 10px; }
+.tc-pedal { width: 84px; height: 84px; }
+/* HANDBRAKE + EXIT sit in a row ABOVE the pedals, clear of the wheel */
+#touch.driving .tc-side { right: 16px; bottom: 112px; left: auto; flex-direction: row; align-items: flex-end; gap: 8px; }
+#touch:not(.driving) .tc-side { right: 16px; bottom: 24px; }
+.tc-btn { min-width: 58px; padding: 10px 8px; font-size: 11px; }
