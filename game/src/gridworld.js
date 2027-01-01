@@ -16,10 +16,10 @@ export async function buildGridWorld(scene, RAPIER, world) {
   const coords = []; for (let i = 0; i <= G; i++) coords.push(i * SP - (G * SP) / 2);
   const rng = mulberry(20260101);
 
-  // ---- sky / fog / light ----
-  scene.fog = new THREE.Fog(0xc3d2e0, 220, 560);
-  scene.add(new THREE.HemisphereLight(0xdae8f5, 0x72725f, 0.7));
-  const sun = new THREE.DirectionalLight(0xfff2d4, 1.15);
+  // ---- sky / fog / light (warm 1950s Empire-Bay mood) ----
+  scene.fog = new THREE.Fog(0xcdb89a, 150, 470);
+  scene.add(new THREE.HemisphereLight(0xf2e3c8, 0x5a5040, 0.55));
+  const sun = new THREE.DirectionalLight(0xffcf92, 1.3);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   const S = 150; Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 460 });
   sun.shadow.bias = -0.0005; scene.add(sun); scene.add(sun.target);
@@ -30,7 +30,7 @@ export async function buildGridWorld(scene, RAPIER, world) {
   const rep = (half * 2 + 60) / 6;
   const grass = loadPBR('grass', rep);
   const ground = new THREE.Mesh(new THREE.BoxGeometry(half * 2 + 60, 2, half * 2 + 60),
-    new THREE.MeshStandardMaterial({ color: 0xbfc6b4, map: grass.map, normalMap: grass.normalMap, roughnessMap: grass.roughnessMap, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
+    new THREE.MeshStandardMaterial({ color: 0xaca287, map: grass.map, normalMap: grass.normalMap, roughnessMap: grass.roughnessMap, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
   ground.position.y = -1; ground.receiveShadow = true; scene.add(ground);
   const gBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -1, 0));
   world.createCollider(RAPIER.ColliderDesc.cuboid(half + 30, 1, half + 30).setFriction(1.0)
@@ -94,9 +94,9 @@ export async function buildGridWorld(scene, RAPIER, world) {
     for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) {
       const bx0 = xa + (xb - xa) * a / nx + gap / 2, bx1 = xa + (xb - xa) * (a + 1) / nx - gap / 2;
       const bz0 = za + (zb - za) * b / nz + gap / 2, bz1 = za + (zb - za) * (b + 1) / nz - gap / 2;
-      const h = 12 + rng() * rng() * 56;     // mostly mid-rise, some towers
-      const fi = (bi * 2 + (h > 34 ? 1 : 0)) % 6;
-      addBuilding(bx0, bz0, bx1, bz1, h, fi, 0.82 + (bi % 5) * 0.045);
+      const h = 10 + rng() * rng() * 34;     // period low/mid-rise, few taller
+      const fi = [2, 3, 0, 1, 3, 2][bi % 6]; // favour brick / stone / concrete (period), skip modern glass
+      addBuilding(bx0, bz0, bx1, bz1, h, fi, 0.76 + (bi % 5) * 0.04);
     }
   }
   for (let i = 0; i < 6; i++) { if (!walls[i].pos.length) continue; const m = new THREE.Mesh(attrGeom(walls[i], true), new THREE.MeshStandardMaterial({ map: FACADES[i], vertexColors: true, roughness: 0.82, metalness: 0.06, envMapIntensity: 0.4, side: THREE.DoubleSide })); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
