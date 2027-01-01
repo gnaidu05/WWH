@@ -21,6 +21,7 @@ export class HUD {
       <div class="hud-tl"><div id="objective" class="hidden">
         <div class="obj-title">Objective</div><div class="obj-body"></div></div></div>
       <div id="mtimer" class="hidden"><span class="mt-label">TIME</span><span class="mt-val">0:00</span></div>
+      <div id="nav"><span class="nav-arrow">▲</span><span class="nav-d"><b>DESTINATION</b><span class="nav-dist">—</span></span></div>
       <div id="toast"></div>
       <div id="prompt"></div>
       <div id="controls"></div>
@@ -43,6 +44,9 @@ export class HUD {
     this.pauseEl = document.getElementById('pausewrap');
     this.controlsEl = document.getElementById('controls');
     this.mtimer = document.getElementById('mtimer');
+    this.navEl = document.getElementById('nav');
+    this.navArrow = this.navEl.querySelector('.nav-arrow');
+    this.navDist = this.navEl.querySelector('.nav-dist');
     this.mtimerVal = this.mtimer.querySelector('.mt-val');
     this._toastT = 0;
     this._lastLevel = -1;
@@ -113,6 +117,16 @@ export class HUD {
       this.mtimer.classList.toggle('low', tleft <= 15);
     }
 
+    // navigation readout: distance + arrow pointing to the destination
+    if (ctx.nav && ctx.nav.destNode != null) {
+      const pp = st.mode === 'drive' ? st.vehicle.position : ctx.player.position;
+      const d = ctx.nav.distanceM;
+      this.navDist.textContent = d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m';
+      const heading = st.mode === 'drive' ? st.vehicle.heading : ctx.player.heading;
+      const bearing = Math.atan2(ctx.nav.destPos.x - pp.x, ctx.nav.destPos.z - pp.z);
+      this.navArrow.style.transform = `rotate(${(bearing - heading) * 180 / Math.PI}deg)`;
+    }
+
     // toast timeout
     if (this._toastT && performance.now() > this._toastT) { this.toastEl.classList.remove('show'); this._toastT = 0; }
 
@@ -145,6 +159,16 @@ export class HUD {
         if (!drawing) { c.moveTo(m.mx, m.my); drawing = true; } else c.lineTo(m.mx, m.my);
       }
       c.stroke();
+    }
+
+    // navigation route (bright cyan) + destination marker
+    if (ctx.nav && ctx.nav.route && ctx.nav.route.length > 1) {
+      c.strokeStyle = '#2fe8c8'; c.lineWidth = 3; c.beginPath();
+      ctx.nav.route.forEach((pt, i) => { const m = toMap(pt.x, pt.z); i ? c.lineTo(m.mx, m.my) : c.moveTo(m.mx, m.my); });
+      c.stroke();
+      const dm = toMap(ctx.nav.destPos.x, ctx.nav.destPos.z);
+      c.fillStyle = '#2fe8c8'; c.beginPath(); c.arc(dm.mx, dm.my, 5, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#0a1424'; c.lineWidth = 1.5; c.stroke();
     }
 
     // mission markers

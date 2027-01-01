@@ -38,8 +38,8 @@ export function buildOSMWorld(scene, RAPIER, world) {
   world.createCollider(RAPIER.ColliderDesc.cuboid(half + 30, 1, half + 30).setFriction(1.0)
     .setCollisionGroups(group(PHYS.worldGroup, 0xffff)), gBody);
 
-  // ---- roads (merged ribbon + dashed centre lines) ----
-  const roadPos = [], markPos = [];
+  // ---- roads (merged ribbon + dashed centre lines + solid edge lines) ----
+  const roadPos = [], markPos = [], edgePos = [];
   for (const r of MAP.roads) {
     const pts = r.p, hwid = r.w / 2;
     for (let i = 0; i < pts.length - 1; i++) {
@@ -48,7 +48,16 @@ export function buildOSMWorld(scene, RAPIER, world) {
       const px = -dz * hwid, pz = dx * hwid; // perpendicular
       // quad (two triangles) for the ribbon
       pushQuad(roadPos, x1 + px, z1 + pz, x1 - px, z1 - pz, x2 - px, z2 - pz, x2 + px, z2 + pz, 0.02);
-      // dashed centre line for wider roads
+      // solid white edge lines just inside both kerbs — clear road demarcation
+      const ew = 0.22, eo = hwid - 0.35; // edge-line half width, offset from centre
+      for (const s of [1, -1]) {
+        const ox = -dz * (eo * s), oz = dx * (eo * s);       // line centre offset
+        const wx = -dz * ew, wz = dx * ew;                    // line half-width perp
+        pushQuad(edgePos,
+          x1 + ox + wx, z1 + oz + wz, x1 + ox - wx, z1 + oz - wz,
+          x2 + ox - wx, z2 + oz - wz, x2 + ox + wx, z2 + oz + wz, 0.035);
+      }
+      // dashed centre line for wider two-way roads
       if (r.w >= 6 && !r.o) {
         for (let d = 0; d < len - 2; d += 6) {
           const a = d / len, b = Math.min(1, (d + 3) / len);
@@ -63,7 +72,8 @@ export function buildOSMWorld(scene, RAPIER, world) {
     }
   }
   addTriMesh(scene, roadPos, new THREE.MeshStandardMaterial({ color: 0x3a3d44, roughness: 0.92 }), true);
-  addTriMesh(scene, markPos, new THREE.MeshBasicMaterial({ color: 0xd9c56b }), false);
+  addTriMesh(scene, edgePos, new THREE.MeshBasicMaterial({ color: 0xe8e8ea }), false);
+  addTriMesh(scene, markPos, new THREE.MeshBasicMaterial({ color: 0xe8c24a }), false);
 
   // ---- buildings (extruded footprints + convex-hull colliders) ----
   const bmat = [0x59617a, 0x6b5a6e, 0x4e6f6a, 0x7a6450, 0x566079].map(c =>

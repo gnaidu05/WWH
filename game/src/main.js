@@ -10,6 +10,7 @@ import { PedSystem } from './peds.js';
 import { WantedSystem } from './wanted.js';
 import { HUD } from './hud.js';
 import { MissionSystem } from './missions.js';
+import { NavSystem } from './nav.js';
 import { SaveSystem } from './save.js';
 
 const loadingMsg = document.getElementById('loading-msg');
@@ -68,6 +69,7 @@ async function boot() {
   const wanted = new WantedSystem(RAPIER, world, scene, worldData);
   const hud = new HUD(worldData);
   const missions = new MissionSystem(scene, worldData);
+  const nav = new NavSystem(scene, worldData);
   const save = new SaveSystem();
 
   // ---- game state ----
@@ -82,7 +84,7 @@ async function boot() {
 
   const ctx = {
     RAPIER, world, scene, camera, renderer, input, chase,
-    player, vehicles, worldData, traffic, peds, wanted, hud, missions, save, state,
+    player, vehicles, worldData, traffic, peds, wanted, hud, missions, nav, save, state,
     enterVehicle, exitVehicle, addCash, damage, respawnPlayer, findNearestVehicle,
   };
 
@@ -139,6 +141,7 @@ async function boot() {
   if (resumed) hud.toast('CHECKPOINT', 'Session resumed');
 
   missions.init(ctx);
+  nav.init(ctx);
 
   // ---- fixed-step loop ----
   const FIXED = 1 / 60;
@@ -192,6 +195,7 @@ async function boot() {
 
       // --- post-physics gameplay ---
       missions.update(dt, ctx);
+      nav.update(dt, ctx);
       wanted.postStep(dt, ctx);
 
       // crash damage: a big single-frame speed drop means a real impact
@@ -217,6 +221,7 @@ async function boot() {
     peds.render(dt);
     wanted.render();
     missions.render(state.time);
+    nav.render(state.time);
 
     // fps
     fpsFrames++; fpsAcc += dt;

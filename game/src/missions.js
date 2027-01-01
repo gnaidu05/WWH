@@ -38,12 +38,12 @@ export class MissionSystem {
   activeTimer() { return this.state.m1 === 'active' ? Math.max(0, this.state.timer) : null; }
 
   refreshBeams() {
-    // desired active beams by state
+    // desired active beams by state (gold/magenta — distinct from the cyan/green navigation markers)
     const want = [];
-    if (this.state.m1 === 'available') want.push(['m1', this.pts.m1start, 0x5de1ff]);
-    if (this.state.m1 === 'active') want.push(['m1drop', this.pts.m1drop, 0x7bffb0]);
-    if (this.state.m2 === 'available') want.push(['m2', this.pts.m2start, 0xff9a3b]);
-    if (this.state.m2 === 'active') want.push(['safe', this.pts.safehouse, 0x7bffb0]);
+    if (this.state.m1 === 'available') want.push(['m1', this.pts.m1start, 0xffc24a]);
+    if (this.state.m1 === 'active') want.push(['m1drop', this.pts.m1drop, 0xff5db0]);
+    if (this.state.m2 === 'available') want.push(['m2', this.pts.m2start, 0xffc24a]);
+    if (this.state.m2 === 'active') want.push(['safe', this.pts.safehouse, 0xff5db0]);
     // remove stale
     for (const [id, mesh] of this.beams) {
       if (!want.find(w => w[0] === id)) { this.scene.remove(mesh); this.beams.delete(id); }
@@ -63,9 +63,9 @@ export class MissionSystem {
 
   applyObjective() {
     const s = this.state;
-    if (s.m1 === 'available') this.ctx.hud.setObjective('Courier Run', 'Cyan marker downtown — step into it to start the job.');
+    if (s.m1 === 'available') this.ctx.hud.setObjective('Courier Run', 'Optional job — drive into the gold marker to start.');
     else if (s.m1 === 'active') this.ctx.hud.setObjective('Courier Run', `Deliver the parcel to the docks. Time: ${Math.ceil(s.timer)}s`);
-    else if (s.m2 === 'available') this.ctx.hud.setObjective("Heat's On", 'Orange marker to the west — step in to start.');
+    else if (s.m2 === 'available') this.ctx.hud.setObjective("Heat's On", 'Optional job — drive into the gold marker to start.');
     else if (s.m2 === 'active') this.ctx.hud.setObjective("Heat's On", `Reach 3 stars, shake the cops, then reach the safehouse.`);
     else this.ctx.hud.setObjective(null, null);
   }

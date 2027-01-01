@@ -48,6 +48,7 @@ export class Vehicle {
       .setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })
       .setLinearDamping(T.linDamp)
       .setAngularDamping(1.1) // resist spin/roll for stable arcade handling
+      .setCcdEnabled(true)    // continuous collision so fast cars can't tunnel through walls
       .setCanSleep(false);
     this.body = world.createRigidBody(bodyDesc);
 
